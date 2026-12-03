@@ -361,7 +361,7 @@
             const done = !!(t.done || (auto && p > 0 && f >= p));
             plan += p; fact += f; count++;
             covered += done ? p : Math.min(f, p);
-            if (!done) open.push({ id: t.id, title: t.title, sec: sec.title || "", src: t.src || "", fin: !!t.fin, sc: !!t.sc, plan: p, fact: f, left: Math.max(0, p - f) });
+            if (!done) open.push({ id: t.id, title: t.title, sec: sec.title || "", src: t.src || "", fin: !!t.fin, sc: !!t.sc, bud: t.bud === "on" || t.bud === "off" ? t.bud : "", plan: p, fact: f, left: Math.max(0, p - f) });
         }));
         return { plan, fact, count, covered, diff: fact - plan, left: open.reduce((a, t) => a + t.left, 0), open };
     }
@@ -469,19 +469,24 @@
     if (m === cur && accrued > avg) return { v: accrued, src: "уже начислено" };
     return { v: Math.round(avg), src: prev.length ? "среднее за " + prev.length + " мес." : "нет данных — задайте вручную" };
   }
-  // Задача плана уже учтена в бюджете другим путём — в «Платежи» её второй раз добавлять нельзя:
-  //  • автозадачи из «Финансов» (кредиты, карты, ломбард, регулярные) — они уже в строках «Обязательные платежи»;
-  //  • задачи с тем же источником (credit / card / lombard / reg:…), даже созданные вручную;
+  // Почему задачу плана НЕ нужно добавлять в «Платежи» второй раз (пустая строка — добавлять нужно).
+  // Ручное решение пользователя (bud: "on" — учитывать всегда, "off" — не учитывать) важнее всех правил.
+  //  • автозадачи «Финансов» (кредиты, карты, ломбард, регулярные) — они уже в строках «Обязательные платежи»;
+  //  • задачи с теми же источниками (credit / card / lombard / reg:…), даже созданные вручную;
   //  • задачи по категории, на которую в этом месяце стоит лимит (cat:…) — они внутри лимита.
-  function planTaskCovered(t, limits) {
+  function planTaskSkipReason(t, limits) {
+    if (t.bud === "on") return "";
+    if (t.bud === "off") return "исключена вручную";
     const src = String(t.src || "");
-    if (t.fin) return true;
-    if (/^(credit|card|lombard)(:|$)/.test(src) || src.startsWith("reg:")) return true;
+    if (t.fin) return "уже в платежах из «Финансов»";
+    if (/^(credit|card|lombard)(:|$)/.test(src)) return "источник — кредиты, карты или ломбард (уже в платежах)";
+    if (src.startsWith("reg:")) return "регулярный платёж (уже учтён)";
     if (src.startsWith("cat:")) {
       const name = src.slice(4).split("|")[0].toLowerCase().trim();
-      return !!name && Object.keys(limits).some(k => k.toLowerCase().includes(name));
+      const k = name && Object.keys(limits).find(x => x.toLowerCase().includes(name));
+      if (k) return "внутри лимита «" + k.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, "").trim() + "»";
     }
-    return false;
+    return "";
   }
 
   function budget(m) {
@@ -518,7 +523,8 @@
       const PS = planSummary(m);
       if (PS) PS.open.forEach(t => {
         if (t.left <= 0) return;
-        (planTaskCovered(t, limits) ? planSkipped : planItems).push({ title: t.title, sec: t.sec, plan: t.plan, fact: t.fact, left: t.left });
+        const why = planTaskSkipReason(t, limits), row = { id: t.id, title: t.title, sec: t.sec, plan: t.plan, fact: t.fact, left: t.left, forced: t.bud === "on" };
+        if (why) planSkipped.push(Object.assign(row, { why, manual: t.bud === "off" })); else planItems.push(row);
       });
     }
     const planSum = planItems.reduce((a, x) => a + x.left, 0);
@@ -537,6 +543,13 @@
       .map(k => ({ name: k, spent: spent[k] })).sort((a, b) => b.spent - a.spent);
     const totalSpent = UI.r2(Object.keys(spent).reduce((a, k) => a + spent[k], 0));
     const varLeft = cats.reduce((a, c) => a + c.left, 0);
+    // Дневной лимит. Обычно = остаток лимитов / дней. Если включён учёт задач Плана, он не может быть больше того,
+    // что реально остаётся после платежей и откладывания (доход − платежи − откладываю − уже потрачено):
+    // так лимиты на ЖКХ и долги не «раздувают» сумму на день. В бюджете без перебора ничего не меняется.
+    const availLeft = UI.r2(income - fixedPlan - cfg.save - totalSpent);
+    const perDayBase = daysLeft > 0 ? varLeft / daysLeft : 0;
+    const dayCapped = !!cfg.planTasks && daysLeft > 0 && availLeft < varLeft;
+    const perDay = dayCapped ? Math.max(0, availLeft) / daysLeft : perDayBase;
 
     // предложение лимитов: среднее по 3 предыдущим месяцам +5%
     const hist = [1, 2, 3].map(i => byM[UI.date.shift(m, -i)]).filter(Boolean), suggest = {};
@@ -549,7 +562,7 @@
       });
     }
     return { m, exists, copyFrom, cfg, limits, dim, dom, daysLeft, frac, sal, otherIncome, otherSrc, factIncome, income, fixed, regs, planItems, planSkipped, planSum, fixedPlan, limitsSum, save: cfg.save, free,
-      cats, noLimit, totalSpent, varLeft, perDay: daysLeft > 0 ? varLeft / daysLeft : 0, suggest, histN: hist.length };
+      cats, noLimit, totalSpent, varLeft, perDay, perDayBase, dayCapped, availLeft, suggest, histN: hist.length };
   }
 
   global.Calc = { normOp, ops, isExpense, isIncome, salary, setSalaryClosed, setSalaryPeriodClosed, salaryReceipts, month, kmDeltas, scooter, scItems, lombard,
