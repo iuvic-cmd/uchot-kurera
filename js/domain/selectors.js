@@ -361,7 +361,7 @@
             const done = !!(t.done || (auto && p > 0 && f >= p));
             plan += p; fact += f; count++;
             covered += done ? p : Math.min(f, p);
-            if (!done) open.push({ title: t.title, plan: p, fact: f, left: Math.max(0, p - f) });
+            if (!done) open.push({ id: t.id, title: t.title, sec: sec.title || "", src: t.src || "", fin: !!t.fin, sc: !!t.sc, plan: p, fact: f, left: Math.max(0, p - f) });
         }));
         return { plan, fact, count, covered, diff: fact - plan, left: open.reduce((a, t) => a + t.left, 0), open };
     }
@@ -433,7 +433,9 @@
       extraNote: String(c.extraNote == null ? "" : c.extraNote).trim(),   // комментарий к прочим доходам
       salMode: c.salMode === "actual" ? "actual" : "avg",
       // extraMode: "auto" — больше из заданного и фактического (по умолчанию), "fact", "manual", "none"
-      extraMode: ["fact", "manual", "none"].includes(c.extraMode) ? c.extraMode : "auto"
+      extraMode: ["fact", "manual", "none"].includes(c.extraMode) ? c.extraMode : "auto",
+      // planTasks: учитывать незакрытые расходные задачи из «Плана» в обязательных платежах (по умолчанию выключено)
+      planTasks: c.planTasks === true
     };
   }
   // Комментарии к лимитам: { категория: текст } (хранятся рядом с лимитами месяца, на расчёты не влияют)
@@ -467,6 +469,21 @@
     if (m === cur && accrued > avg) return { v: accrued, src: "уже начислено" };
     return { v: Math.round(avg), src: prev.length ? "среднее за " + prev.length + " мес." : "нет данных — задайте вручную" };
   }
+  // Задача плана уже учтена в бюджете другим путём — в «Платежи» её второй раз добавлять нельзя:
+  //  • автозадачи из «Финансов» (кредиты, карты, ломбард, регулярные) — они уже в строках «Обязательные платежи»;
+  //  • задачи с тем же источником (credit / card / lombard / reg:…), даже созданные вручную;
+  //  • задачи по категории, на которую в этом месяце стоит лимит (cat:…) — они внутри лимита.
+  function planTaskCovered(t, limits) {
+    const src = String(t.src || "");
+    if (t.fin) return true;
+    if (/^(credit|card|lombard)(:|$)/.test(src) || src.startsWith("reg:")) return true;
+    if (src.startsWith("cat:")) {
+      const name = src.slice(4).split("|")[0].toLowerCase().trim();
+      return !!name && Object.keys(limits).some(k => k.toLowerCase().includes(name));
+    }
+    return false;
+  }
+
   function budget(m) {
     m = m || curYm();
     const exists = budgetExists(m), cfg = budgetCfg(m), limits = budgetLimits(m), notes = budgetNotes(m), today = UI.date.local(), cur = curYm();
@@ -494,7 +511,18 @@
     const regs = (AppStorage.get("regulyarnye", []) || []).filter(r => r.tip === "Трата" && r.nazvanie).map(r => ({
       title: "🔁 " + r.nazvanie, note: r.den ? r.den + "-го числа" : "", plan: Math.round(UI.num(r.summa)), kat: r.kat, inLimit: limits[r.kat] != null
     }));
-    const fixedPlan = fixed.reduce((a, x) => a + x.plan, 0) + regs.filter(r => !r.inLimit).reduce((a, x) => a + x.plan, 0);
+    // задачи из «Плана» (если включено в параметрах): к платежам добавляется остаток по незакрытым расходным задачам
+    // (блоки доходов в план расходов не входят — так же считает planSummary); уже учтённые выше пропускаются
+    const planItems = [], planSkipped = [];
+    if (cfg.planTasks) {
+      const PS = planSummary(m);
+      if (PS) PS.open.forEach(t => {
+        if (t.left <= 0) return;
+        (planTaskCovered(t, limits) ? planSkipped : planItems).push({ title: t.title, sec: t.sec, plan: t.plan, fact: t.fact, left: t.left });
+      });
+    }
+    const planSum = planItems.reduce((a, x) => a + x.left, 0);
+    const fixedPlan = fixed.reduce((a, x) => a + x.plan, 0) + regs.filter(r => !r.inLimit).reduce((a, x) => a + x.plan, 0) + planSum;
     const limitsSum = Object.keys(limits).reduce((a, k) => a + limits[k], 0);
     const free = UI.r2(income - fixedPlan - limitsSum - cfg.save);
 
@@ -520,7 +548,7 @@
         if (v >= 10) suggest[k] = v;
       });
     }
-    return { m, exists, copyFrom, cfg, limits, dim, dom, daysLeft, frac, sal, otherIncome, otherSrc, factIncome, income, fixed, regs, fixedPlan, limitsSum, save: cfg.save, free,
+    return { m, exists, copyFrom, cfg, limits, dim, dom, daysLeft, frac, sal, otherIncome, otherSrc, factIncome, income, fixed, regs, planItems, planSkipped, planSum, fixedPlan, limitsSum, save: cfg.save, free,
       cats, noLimit, totalSpent, varLeft, perDay: daysLeft > 0 ? varLeft / daysLeft : 0, suggest, histN: hist.length };
   }
 
