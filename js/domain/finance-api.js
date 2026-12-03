@@ -567,6 +567,17 @@
             });
             if (ch) AppStorage.set("budgets_m", B);
         },
+        // Ручное решение по задаче плана для бюджета: "on" — всегда считать в платежах, "off" — не считать, null — по правилам.
+        // Деньги не двигает, меняет только пометку bud у задачи плана месяца.
+        planTaskBudget(ym, taskId, mode) {
+            if (![null, "", "on", "off"].includes(mode)) throw new Error("Неизвестный режим");
+            const P = AppStorage.get("plans", {}) || {}, pl = P[ym];
+            if (!pl || !Array.isArray(pl.sections)) throw new Error("Плана на этот месяц нет");
+            const t = pl.sections.flatMap(x => x.tasks || []).find(x => String(x.id) === String(taskId));
+            if (!t) throw new Error("Задача не найдена");
+            if (mode) t.bud = mode; else delete t.bud;
+            AppStorage.set("plans", P);
+        },
         // Параметры бюджета месяца: ожидаемая зарплата (null = авто), прочие доходы, откладывание
         // Не переданные поля берутся из текущих параметров месяца. salMode: "avg" | "actual"; extraMode: "auto" | "fact" | "manual" | "none";
         // planTasks: true — к «Платежам» добавляется остаток по незакрытым расходным задачам из «Плана»
