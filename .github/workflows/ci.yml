@@ -1,0 +1,29 @@
+name: Тесты
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Автотесты
+        run: node tests/run.js
+      - name: Синтаксис встроенных скриптов страниц
+        run: |
+          for f in *.html; do
+            python3 - "$f" <<'PY'
+          import re, sys, subprocess, tempfile
+          s = open(sys.argv[1], encoding="utf-8").read()
+          for i, m in enumerate(re.finditer(r"<script>(.*?)</script>", s, re.S)):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as t:
+                  t.write(m.group(1))
+              r = subprocess.run(["node", "--check", t.name], capture_output=True, text=True)
+              if r.returncode:
+                  print(sys.argv[1], "script", i, r.stderr); sys.exit(1)
+          PY
+          done
