@@ -1,0 +1,14 @@
+# Личные данные — никогда не коммитить
+backup*.txt
+backup*.json
+*.backup
+uchot-*.txt
+uchot-*.json
+data/
+
+# Служебное
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+_site/
