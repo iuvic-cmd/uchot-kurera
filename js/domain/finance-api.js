@@ -568,18 +568,20 @@
             if (ch) AppStorage.set("budgets_m", B);
         },
         // Параметры бюджета месяца: ожидаемая зарплата (null = авто), прочие доходы, откладывание
-        // Не переданные поля берутся из текущих параметров месяца. salMode: "avg" | "actual"; extraMode: "auto" | "fact" | "manual" | "none"
+        // Не переданные поля берутся из текущих параметров месяца. salMode: "avg" | "actual"; extraMode: "auto" | "fact" | "manual" | "none";
+        // planTasks: true — к «Платежам» добавляется остаток по незакрытым расходным задачам из «Плана»
         budgetConfigSet(c, ym) {
             const B = this._budgets(), e = this._bm(B, ym || UI.date.month()), old = e.cfg || {};
             const pick = k => c[k] !== undefined ? c[k] : old[k];
             const salary = pick("salary"), extra = pick("extra"), save = pick("save");
             const salMode = pick("salMode") || "avg", extraMode = pick("extraMode") || "auto";
             const extraNote = String(pick("extraNote") == null ? "" : pick("extraNote")).trim().slice(0, 200);
+            const planTasks = pick("planTasks") === true || pick("planTasks") === "true";   // учитывать задачи «Плана» в платежах
             const blank = x => x === "" || x == null;
             const n = x => blank(x) ? 0 : UI.num(x);
             if (n(extra) < 0 || n(save) < 0 || (!blank(salary) && UI.num(salary) < 0)) throw new Error("Суммы не могут быть отрицательными");
             if (!["avg", "actual"].includes(salMode) || !["auto", "fact", "manual", "none"].includes(extraMode)) throw new Error("Неизвестный режим");
-            e.cfg = { salary: blank(salary) ? null : UI.r2(UI.num(salary)), extra: UI.r2(n(extra)), save: UI.r2(n(save)), salMode, extraMode, extraNote };
+            e.cfg = { salary: blank(salary) ? null : UI.r2(UI.num(salary)), extra: UI.r2(n(extra)), save: UI.r2(n(save)), salMode, extraMode, extraNote, planTasks };
             AppStorage.set("budgets_m", B);
         },
 
