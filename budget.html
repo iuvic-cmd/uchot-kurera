@@ -163,7 +163,7 @@ function render() {
     h += `<div class="card">
       <h2>Сегодня</h2>
       <div class="two">
-        <div><div class="mut">Можно в день</div><div class="big">${B.daysLeft > 0 && B.cats.length ? fmt(Math.floor(B.perDay)) : "—"}</div><div class="mut">осталось ${B.daysLeft} дн.</div></div>
+        <div><div class="mut">Можно в день</div><div class="big">${B.daysLeft > 0 && B.cats.length ? fmt(Math.floor(B.perDay)) : "—"}</div><div class="mut">осталось ${B.daysLeft} дн.</div>${B.dayCapped ? `<div class="mut r" style="margin-top:4px">ограничено платежами: после платежей и откладывания остаётся ${fmt(Math.max(0, Math.round(B.availLeft)))} лей, а в лимитах ${fmt(Math.round(B.varLeft))}</div>` : ""}</div>
         <div><div class="mut">Осталось в лимитах</div><div class="big">${B.cats.length ? fmt(Math.round(B.varLeft)) : "—"}</div><div class="mut">потрачено всего ${fmt(B.totalSpent)}</div></div>
       </div>
       ${!B.cats.length ? '<div class="mut">Поставьте лимиты на категории — и здесь появится дневной бюджет.</div>' : over ? `<div class="mut r">Исчерпано лимитов: ${over}</div>` : ""}
@@ -194,7 +194,7 @@ function render() {
   }
 
   // 5. Обязательные платежи
-  if (B.fixed.length || B.regs.length || B.planItems.length) {
+  if (B.fixed.length || B.regs.length || B.planItems.length || B.planSkipped.length) {
     h += `<div class="card"><h2>Обязательные платежи</h2>`;
     B.fixed.forEach(x => {
       h += `<div class="row"><div>${esc(x.title)}${x.note ? `<div class="mut">${esc(x.note)}</div>` : ""}</div><b class="${x.left <= 0 ? "g" : ""}">${x.left <= 0 ? "✅ " : ""}${fmt(x.fact)} / ${fmt(x.plan)}</b></div>`;
@@ -203,8 +203,14 @@ function render() {
       h += `<div class="row"><div>${esc(x.title)}<div class="mut">${esc(x.note)}${x.inLimit ? (x.note ? " · " : "") + "внутри лимита «" + esc(x.kat) + "»" : ""}</div></div><b>${fmt(x.plan)}</b></div>`;
     });
     B.planItems.forEach(x => {
-      h += `<div class="row"><div>📋 ${esc(x.title)}<div class="mut">из Плана${x.sec ? " · " + esc(x.sec) : ""}${x.fact > 0 ? " · уже " + fmt(x.fact) + " из " + fmt(x.plan) : ""}</div></div><b>${fmt(x.left)}</b></div>`;
+      h += `<div class="row tap" onclick="setPlanTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, 'off')"><div>📋 ${esc(x.title)}<div class="mut">из Плана${x.sec ? " · " + esc(x.sec) : ""}${x.fact > 0 ? " · уже " + fmt(x.fact) + " из " + fmt(x.plan) : ""}${x.forced ? " · учтена вручную" : ""}<br>нажмите, чтобы не учитывать</div></div><b>${fmt(x.left)}</b></div>`;
     });
+    if (B.planSkipped.length) {
+      h += `<div class="mut" style="margin:12px 0 2px"><b>Задачи Плана, которые не суммируются</b> (нажмите, чтобы учесть):</div>`;
+      B.planSkipped.forEach(x => {
+        h += `<div class="row tap" style="opacity:.75" onclick="setPlanTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, 'on')"><div>▫️ ${esc(x.title)}<div class="mut">${esc(x.why)}</div></div><b style="font-weight:500">${fmt(x.left)}</b></div>`;
+      });
+    }
     h += `<div class="row" style="border-top:2px solid var(--border);font-weight:700"><div>Итого платежей в распределении${B.regs.some(x => x.inLimit) ? `<div class="mut" style="font-weight:400">регулярные траты «внутри лимита» уже входят в лимиты и здесь не суммируются</div>` : ""}</div><b>${fmt(B.fixedPlan)}</b></div>`;
     h += `</div>`;
   }
@@ -290,6 +296,10 @@ const modeKey = (map, label) => Object.keys(map).find(k => map[k] === label);
 
 function setSalMode(mode) {
   try { FinanceAPI.budgetConfigSet({ salMode: mode }, ym); } catch (e) { Notify.error(e.message || String(e)); }
+  render();
+}
+function setPlanTask(id, mode) {
+  try { FinanceAPI.planTaskBudget(ym, id, mode); } catch (e) { Notify.error(e.message || String(e)); }
   render();
 }
 function setPlanTasks(on) {
