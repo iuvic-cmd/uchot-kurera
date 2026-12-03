@@ -152,6 +152,8 @@ function render() {
     <div class="row" style="margin-top:8px"><div>💵 Зарплата<div class="mut">${esc(B.sal.src)}</div></div><b>${fmt(B.sal.v)}</b></div>
     ${ym < curYm() ? "" : `<div class="seg"><button class="${B.cfg.salMode === "avg" ? "on" : ""}" onclick="setSalMode('avg')">Среднее</button><button class="${B.cfg.salMode === "actual" ? "on" : ""}" onclick="setSalMode('actual')">Фактическая</button></div>`}
     <div class="row tap" onclick="openExtra()"><div>➕ Прочие доходы<div class="mut">${esc(B.otherSrc)}${B.factIncome > 0 ? " · факт: " + fmt(B.factIncome) : ""}</div>${B.cfg.extraNote ? `<div class="mut">💬 ${esc(B.cfg.extraNote)}</div>` : ""}</div><b>${fmt(B.otherIncome)}</b></div>
+    <label class="row" style="display:flex;justify-content:flex-start;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" ${B.cfg.planTasks ? "checked" : ""} onchange="setPlanTasks(this.checked)" style="width:20px;height:20px;flex:none"><span>Учитывать задачи из Плана в платежах</span></label>
+    ${B.cfg.planTasks ? `<div class="mut" style="margin:2px 0 6px">В «Платежи» входят обязательные задачи из Плана: <b>${fmt(B.planSum)}</b> лей${B.planItems.length ? " (" + B.planItems.length + " шт.)" : " — незакрытых нет"}.${B.planSkipped.length ? ` Ещё ${B.planSkipped.length} уже учтены в кредитах, картах или лимитах и не дублируются.` : ""}</div>` : ""}
     <button class="btn btn-line" style="margin-top:10px;margin-bottom:0" onclick="openCfg()">⚙ Параметры (зарплата, откладывание)</button>
   </div>`;
 
@@ -192,13 +194,16 @@ function render() {
   }
 
   // 5. Обязательные платежи
-  if (B.fixed.length || B.regs.length) {
+  if (B.fixed.length || B.regs.length || B.planItems.length) {
     h += `<div class="card"><h2>Обязательные платежи</h2>`;
     B.fixed.forEach(x => {
       h += `<div class="row"><div>${esc(x.title)}${x.note ? `<div class="mut">${esc(x.note)}</div>` : ""}</div><b class="${x.left <= 0 ? "g" : ""}">${x.left <= 0 ? "✅ " : ""}${fmt(x.fact)} / ${fmt(x.plan)}</b></div>`;
     });
     B.regs.forEach(x => {
       h += `<div class="row"><div>${esc(x.title)}<div class="mut">${esc(x.note)}${x.inLimit ? (x.note ? " · " : "") + "внутри лимита «" + esc(x.kat) + "»" : ""}</div></div><b>${fmt(x.plan)}</b></div>`;
+    });
+    B.planItems.forEach(x => {
+      h += `<div class="row"><div>📋 ${esc(x.title)}<div class="mut">из Плана${x.sec ? " · " + esc(x.sec) : ""}${x.fact > 0 ? " · уже " + fmt(x.fact) + " из " + fmt(x.plan) : ""}</div></div><b>${fmt(x.left)}</b></div>`;
     });
     h += `<div class="row" style="border-top:2px solid var(--border);font-weight:700"><div>Итого платежей в распределении${B.regs.some(x => x.inLimit) ? `<div class="mut" style="font-weight:400">регулярные траты «внутри лимита» уже входят в лимиты и здесь не суммируются</div>` : ""}</div><b>${fmt(B.fixedPlan)}</b></div>`;
     h += `</div>`;
@@ -226,6 +231,7 @@ function deleteBudget() {
 function modal(title, fields, onSave, extra) {
   const box = $("modal");
   const inputs = fields.map(f => {
+    if (f.check) return `<div class="fld"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="f_${f.id}"${f.value ? " checked" : ""} style="margin-top:3px;width:20px;height:20px;flex:none"><span>${esc(f.label)}${f.hint ? `<span class="mut" style="display:block;font-weight:400">${esc(f.hint)}</span>` : ""}</span></label></div>`;
     if (f.text) return `<div class="fld"><label for="f_${f.id}">${esc(f.label)}</label><textarea class="form-control" id="f_${f.id}" rows="2" maxlength="200" autocomplete="off" placeholder="${esc(f.ph || "")}" style="resize:none;font-family:inherit">${esc(f.value == null ? "" : f.value)}</textarea></div>`;
     if (f.options) return `<div class="fld"><label for="f_${f.id}">${esc(f.label)}</label><select class="form-control" id="f_${f.id}">${f.options.map(o => `<option${o === f.value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
     return `<div class="fld"><label for="f_${f.id}">${esc(f.label)}</label><input class="form-control" id="f_${f.id}" inputmode="decimal" autocomplete="off" value="${esc(f.value == null ? "" : f.value)}" placeholder="${esc(f.ph || "")}"></div>`;
@@ -240,7 +246,7 @@ function modal(title, fields, onSave, extra) {
   $("ov").addEventListener("click", e => { if (e.target.id === "ov") close(); });
   $("mYes").onclick = () => {
     if (!guardAction("budget-save")) return;
-    const v = {}; fields.forEach(f => v[f.id] = $("f_" + f.id).value);
+    const v = {}; fields.forEach(f => v[f.id] = f.check ? $("f_" + f.id).checked : $("f_" + f.id).value);
     try { onSave(v); close(); render(); } catch (e) { $("mErr").textContent = e.message || String(e); }
   };
   if (extra) $("mExtra").onclick = () => { extra.fn(); close(); render(); };
@@ -286,6 +292,10 @@ function setSalMode(mode) {
   try { FinanceAPI.budgetConfigSet({ salMode: mode }, ym); } catch (e) { Notify.error(e.message || String(e)); }
   render();
 }
+function setPlanTasks(on) {
+  try { FinanceAPI.budgetConfigSet({ planTasks: !!on }, ym); } catch (e) { Notify.error(e.message || String(e)); }
+  render();
+}
 function openExtra() {
   const c = Calc.budgetCfg(ym);
   modal("Прочие доходы: " + ymTitle(ym), [
@@ -302,8 +312,10 @@ function openCfg() {
     { id: "extraMode", label: "Прочие доходы: что учитывать", options: Object.values(EXTRA_MODES), value: EXTRA_MODES[c.extraMode] },
     { id: "extra", label: "Заданная сумма прочих доходов в месяц", value: c.extra || "" },
     { id: "extraNote", label: "Комментарий к прочим доходам", text: true, value: c.extraNote, ph: "например: подработка по выходным, премия…" },
-    { id: "save", label: "Откладывать в месяц", value: c.save || "" }
-  ], v => FinanceAPI.budgetConfigSet({ salMode: modeKey(SAL_MODES, v.salMode), salary: v.salary, extraMode: modeKey(EXTRA_MODES, v.extraMode), extra: v.extra, extraNote: v.extraNote, save: v.save }, ym));
+    { id: "save", label: "Откладывать в месяц", value: c.save || "" },
+    { id: "planTasks", check: true, label: "Учитывать задачи из Плана в обязательных платежах", value: c.planTasks,
+      hint: "К «Платежам» добавится остаток по незакрытым расходным задачам Плана (например, долги людям). Кредиты, карты, ломбард и задачи внутри лимитов второй раз не считаются." }
+  ], v => FinanceAPI.budgetConfigSet({ salMode: modeKey(SAL_MODES, v.salMode), salary: v.salary, extraMode: modeKey(EXTRA_MODES, v.extraMode), extra: v.extra, extraNote: v.extraNote, save: v.save, planTasks: v.planTasks }, ym));
 }
 
 $("prev").onclick = () => { ym = shiftYm(ym, -1); render(); };
