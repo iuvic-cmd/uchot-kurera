@@ -253,6 +253,62 @@ test("v4: мёртвые ключи удаляются, бюджет после 
     assert.strictEqual(AS.get("schema"), 4);
 });
 
+// ---------- Бюджет: задачи из Плана в платежах ----------
+console.log("Бюджет и задачи Плана");
+function budgetEnv(extraCfg) {
+    const e = load("2026-12-03"), AS = e.win.AppStorage, St = e.win.State;
+    AS.set("kredity", [{ id: 1, nazvanie: "Viktoria", plat: 1500, den: 10, stavka: 12, ostatok: 30000, koshel: "Карта", posl: "" }]);
+    AS.set("budgets_m", { "2026-12": { limits: { "Топливо": 800 }, notes: {}, cfg: Object.assign({ salary: 20000, extra: 0, save: 0, salMode: "avg", extraMode: "none" }, extraCfg || {}) } });
+    const T = (id, title, plan, o) => Object.assign({ id, title, plan, fact: 0, done: false, src: "manual" }, o || {});
+    AS.set("plans", { "2026-12": { month: "Декабрь 2026", ym: "2026-12", goal: "", checkpoint: "", sections: [
+        { key: "inc", title: "Доходы", income: true, tasks: [T("i1", "Зарплата", 9999)] },
+        { key: "debts", title: "Шаг 3. Отдаем долги", tasks: [T("d1", "Славик", 3000, { src: "debt:Славик" }), T("d2", "Сырбу", 4300, { src: "debt:Сырбу" }), T("d3", "Готово", 700, { done: true })] },
+        { key: "other", title: "Прочее", tasks: [T("o1", "Страховка", 500),
+            T("f1", "🏛 Кредит: Viktoria", 1500, { src: "credit:Viktoria", fin: true }),
+            T("f2", "Кредит Х вручную", 900, { src: "credit" }),
+            T("c1", "Бензин", 600, { src: "cat:Топлив" })] }] } });
+    St.setOps([{ id: 1, data: "2026-12-02 10:00", tip: "Долг", napr: "вернул я", kat: "Славик", summa: 1000, koshel: "Наличные" }]);
+    return e;
+}
+test("по умолчанию выключено: платежи как раньше, задачи Плана не учитываются", () => {
+    const e = budgetEnv(), B = e.run("Calc.budget('2026-12')");
+    assert.strictEqual(B.cfg.planTasks, false); assert.strictEqual(B.planItems.length, 0); near(B.planSum, 0);
+    near(B.fixedPlan, 1500);                                            // только кредит из «Финансов»
+    near(B.free, 20000 - 1500 - 800);
+});
+test("включено: прибавляется остаток незакрытых задач, без дублей с кредитами и лимитами", () => {
+    const e = budgetEnv({ planTasks: true }), B = e.run("Calc.budget('2026-12')");
+    // Славик 3000−1000 (уже отдано) + Сырбу 4300 + Страховка 500 = 6800; доходы, выполненное, fin, credit и cat:Топлив (есть лимит) — не считаются
+    near(B.planSum, 6800); assert.strictEqual(B.planItems.length, 3); assert.strictEqual(B.planSkipped.length, 3);
+    assert.strictEqual(B.planItems.map(x => x.title).sort().join(), "Славик,Страховка,Сырбу");
+    near(B.planItems.find(x => x.title === "Славик").left, 2000);
+    near(B.fixedPlan, 1500 + 6800); near(B.free, 20000 - 1500 - 6800 - 800);
+});
+test("включено, но на «Бензин» лимита нет — задача считается (не внутри лимита)", () => {
+    const e = budgetEnv({ planTasks: true });
+    e.win.AppStorage.set("budgets_m", { "2026-12": { limits: {}, notes: {}, cfg: { salary: 20000, extra: 0, save: 0, salMode: "avg", extraMode: "none", planTasks: true } } });
+    const B = e.run("Calc.budget('2026-12')");
+    near(B.planSum, 6800 + 600); assert.strictEqual(B.planSkipped.length, 2);
+});
+test("нет плана на месяц или нет открытых задач — сумма 0, ошибок нет", () => {
+    const e = budgetEnv({ planTasks: true }); e.win.AppStorage.set("plans", {});
+    const B = e.run("Calc.budget('2026-12')"); near(B.planSum, 0); assert.strictEqual(B.planItems.length, 0); near(B.fixedPlan, 1500);
+});
+test("флаг хранится через FinanceAPI, не сбрасывается правкой других параметров и копируется в новый месяц", () => {
+    const e = budgetEnv(), api = e.win.FinanceAPI;
+    api.budgetConfigSet({ planTasks: true }, "2026-12");
+    assert.strictEqual(e.run("Calc.budgetCfg('2026-12').planTasks"), true);
+    api.budgetConfigSet({ save: 500 }, "2026-12");                        // другое поле — флаг остаётся
+    assert.strictEqual(e.run("Calc.budgetCfg('2026-12').planTasks"), true); near(e.run("Calc.budgetCfg('2026-12').save"), 500);
+    api.budgetCreate("2027-01", "2026-12");
+    assert.strictEqual(e.run("Calc.budgetCfg('2027-01').planTasks"), true);
+    api.budgetConfigSet({ planTasks: false }, "2026-12");
+    assert.strictEqual(e.run("Calc.budgetCfg('2026-12').planTasks"), false);
+    // старый бюджет без поля = выключено
+    const BM = e.win.AppStorage.get("budgets_m"); delete BM["2026-12"].cfg.planTasks; e.win.AppStorage.set("budgets_m", BM);
+    assert.strictEqual(e.run("Calc.budgetCfg('2026-12').planTasks"), false);
+});
+
 // ---------- Общие помощники форм ----------
 console.log("UI-помощники");
 test("метка даты операции: сегодня/пусто → null, другой день → дата + текущее время", () => {
