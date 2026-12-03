@@ -309,6 +309,39 @@ test("флаг хранится через FinanceAPI, не сбрасывает
     assert.strictEqual(e.run("Calc.budgetCfg('2026-12').planTasks"), false);
 });
 
+test("ручное решение по задаче: «учитывать» возвращает пропущенную, «не учитывать» исключает; причины пропуска видны", () => {
+    const e = budgetEnv({ planTasks: true }), api = e.win.FinanceAPI;
+    let B = e.run("Calc.budget('2026-12')");
+    assert.ok(B.planSkipped.every(x => x.why && x.why.length > 3));
+    assert.ok(B.planSkipped.some(x => /внутри лимита «Топливо»/.test(x.why)));
+    api.planTaskBudget("2026-12", "c1", "on");                    // «Бензин» под лимитом — учесть всё равно
+    B = e.run("Calc.budget('2026-12')");
+    near(B.planSum, 6800 + 600); assert.ok(B.planItems.find(x => x.title === "Бензин").forced);
+    api.planTaskBudget("2026-12", "o1", "off");                   // «Страховка» — не учитывать
+    B = e.run("Calc.budget('2026-12')");
+    near(B.planSum, 6300 + 600); assert.ok(B.planSkipped.find(x => x.title === "Страховка").manual);
+    api.planTaskBudget("2026-12", "o1", null);                    // вернуть автоматику
+    near(e.run("Calc.budget('2026-12').planSum"), 6800 + 600);
+    assert.throws(() => api.planTaskBudget("2026-12", "нет", "on"), /не найдена/);
+    assert.throws(() => api.planTaskBudget("2026-12", "o1", "x"), /Неизвестный/);
+    assert.throws(() => api.planTaskBudget("2030-01", "o1", "on"), /Плана на этот месяц нет/);
+});
+test("«Можно в день»: при включённой настройке не больше, чем остаётся после платежей; при выключенной — как раньше", () => {
+    const mk = on => { const e = budgetEnv({ planTasks: on, salary: 12000 }); return e.run("Calc.budget('2026-12')"); };
+    const off = mk(false), on = mk(true);
+    near(off.perDay, off.varLeft / off.daysLeft); assert.strictEqual(off.dayCapped, false);          // старое поведение
+    // доход 12000 − платежи (1500 + 6800) − 0 − потрачено(0 по категориям) = 3700 < лимитов 800? нет: 3700 > 800 → без ограничения
+    assert.strictEqual(on.dayCapped, false); near(on.perDay, on.varLeft / on.daysLeft);
+    // доход меньше платежей и лимитов: остаётся 12000−8300 = 3700; поднимаем лимиты до 5000 → ограничение
+    const e = budgetEnv({ planTasks: true, salary: 12000 });
+    e.win.AppStorage.set("budgets_m", { "2026-12": { limits: { "Топливо": 5000 }, notes: {}, cfg: { salary: 12000, extra: 0, save: 0, salMode: "avg", extraMode: "none", planTasks: true } } });
+    const c = e.run("Calc.budget('2026-12')");
+    assert.strictEqual(c.dayCapped, true); near(c.availLeft, 12000 - 1500 - 6800 - 600 * 0); near(c.perDay, c.availLeft / c.daysLeft); assert.ok(c.perDay < c.perDayBase);
+    // платежи больше дохода: на день 0
+    e.win.AppStorage.set("budgets_m", { "2026-12": { limits: { "Топливо": 800 }, notes: {}, cfg: { salary: 3000, extra: 0, save: 0, salMode: "avg", extraMode: "none", planTasks: true } } });
+    near(e.run("Calc.budget('2026-12').perDay"), 0);
+});
+
 // ---------- Общие помощники форм ----------
 console.log("UI-помощники");
 test("метка даты операции: сегодня/пусто → null, другой день → дата + текущее время", () => {
