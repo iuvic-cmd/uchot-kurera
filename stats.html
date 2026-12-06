@@ -486,7 +486,8 @@
     // === 8. Категории ===
     const CT = Report.categoryTotals(monthExp), sortedC = CT.list, catTotal = CT.total;
     $("categoryList").innerHTML = sortedC.length
-      ? sortedC.map(([c, v]) => `<div class="list-row"><span>${esc(c)}</span><b>${fmt(v)} лей</b></div>`).join("") +
+      ? sortedC.map(([c, v]) => `<div class="list-row"><span>${esc(c)}</span><b>${fmt(v)} лей</b></div>` +
+          ((CT.subs && CT.subs[c]) || []).map(([s, sv]) => `<div class="list-row muted" style="padding-left:18px;font-size:13px"><span>↳ ${esc(s)}</span><b>${fmt(sv)} лей</b></div>`).join("")).join("") +
         `<div class="list-row total-row"><span>Итого</span><b>${fmt(catTotal)} лей</b></div>`
       : `<div class="list-row muted">Нет расходов</div>`;
   }

@@ -348,12 +348,13 @@ function goalFlow(i,inn){const n=Object.keys(S.celi)[i],g=S.celi[n],gw=gW(g),ws=
 /* ---- регулярные ---- */
 const regOk=r=>{const d=new Date(),dm=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return r.posl!==nowS().slice(0,7)&&d.getDate()>=Math.min(r.den,dm)};
 function reg(){return innerNav()+back("Регулярные платежи")+`<div class="card">${S.regulyarnye.map((r,i)=>`<div class="row" onclick="regMenu(${i})"><div>${r.tip==="Трата"?"➖":"➕"} ${esc(r.nazvanie)}<div class="mut">${esc(r.kat)} · ${esc(r.koshel)} · ${r.den}-го${regOk(r)?" · 🔔 пора":""}</div></div><b>${fmt(r.summa)}</b></div>`).join("")||'<div class="mut">Нет</div>'}</div><button class="bt pri" onclick="newR()">Добавить платёж</button>`}
-function newR(){mini("Регулярный платёж",[["t","Тип",["Трата","Доход"]],["n","Название"],["k","Категория",S.kat_trat],["w","Кошелёк",W()],["s","Сумма",null,"",1],["d","День месяца (1-31)",null,"",1]],v=>{
+function newR(){mini("Регулярный платёж",[["t","Тип",["Трата","Доход"]],["n","Название"],["k","Категория",S.kat_trat],["p","Подкатегория",["— без подкатегории —"].concat(subsOf("expense",S.kat_trat[0])),"— без подкатегории —"],["w","Кошелёк",W()],["s","Сумма",null,"",1],["d","День месяца (1-31)",null,"",1]],v=>{
   const d=Math.round(num(v.d));if(!v.n||!v.k)throw"Заполни название и категорию";if(!(d>=1&&d<=31))throw"День от 1 до 31";
-  S.regulyarnye.push({nazvanie:v.n,tip:v.t,kat:v.k,koshel:v.w,summa:pos(v.s),den:d,posl:""})});
-  $("m_t").onchange=()=>{$("m_k").innerHTML=opt($("m_t").value==="Доход"?S.kat_dohodov:S.kat_trat)}}
+  const r={nazvanie:v.n,tip:v.t,kat:v.k,koshel:v.w,summa:pos(v.s),den:d,posl:""};if(v.p&&v.p!=="— без подкатегории —"&&subsOf(v.t==="Доход"?"income":"expense",v.k).includes(v.p))r.pod=v.p;S.regulyarnye.push(r)});
+  const NPR="— без подкатегории —",fillP=()=>{$("m_p").innerHTML=opt([NPR].concat(subsOf($("m_t").value==="Доход"?"income":"expense",$("m_k").value)),NPR)};
+  $("m_t").onchange=()=>{$("m_k").innerHTML=opt($("m_t").value==="Доход"?S.kat_dohodov:S.kat_trat);fillP()};$("m_k").onchange=fillP}
 function regMenu(i){const r=S.regulyarnye[i],it=[],fin=()=>{r.posl=nowS().slice(0,7);save();closeSheet();render()};
-  if(regOk(r))it.push(["✅ Провести сейчас",()=>{try{addOp(r.tip,r.koshel,r.kat,r.summa,r.nazvanie);fin();toast("Проведено")}catch(e){closeSheet();err(e)}}],["⏭ Пропустить в этом месяце",fin]);
+  if(regOk(r))it.push(["✅ Провести сейчас",()=>{try{addOp(r.tip,r.koshel,r.kat,r.summa,r.nazvanie,undefined,undefined,r.pod);fin();toast("Проведено")}catch(e){closeSheet();err(e)}}],["⏭ Пропустить в этом месяце",fin]);
   it.push(["🗑 Удалить",()=>{S.regulyarnye.splice(i,1);save();closeSheet();render()}]);mm(esc(r.nazvanie),it)}
 
 /* ---- категории ---- */
