@@ -492,7 +492,7 @@
     const body = shown.map(r => taskHtml(r.t, r.inc, r.closed)).join("") ||
       `<div class="empty">${sec.tasks.length ? "Всё закрыто ✅" : "Задач пока нет"}</div>`;
     return `<div class="section" data-key="${esc(sec.key)}">
-      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${sec.pot ? `<span class="tg">котёл</span>` : ""}</span><small>${right}</small></h2>
+      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${Calc.isPotSection(sec) ? `<span class="tg">котёл</span>` : ""}</span><small>${right}</small></h2>
       ${body}
       <button class="addhere" onclick="openTaskModal(null, skey(this))">➕ Задача</button>
     </div>`;
@@ -612,7 +612,7 @@
     $("secModalTitle").textContent = sec ? "Блок" : "Новый блок";
     $("secName").value = sec ? sec.title : "";
     $("secType").value = sec && sec.income ? "inc" : "out";
-    $("secPot").checked = !!(sec && sec.pot);
+    $("secPot").checked = !!(sec && Calc.isPotSection(sec));
     $("secDel").style.display = sec && P.sections.length > 1 ? "" : "none";
     $("secErr").textContent = "";
     $("secModal").classList.add("on");
@@ -656,7 +656,7 @@
 
   // ---- Задача ----
   // Подпись блока в списке: доход / из котла
-  const secTag = s => Calc.isIncomeSection(s) ? " · доход" : s.pot ? " · из общего котла" : "";
+  const secTag = s => Calc.isIncomeSection(s) ? (Calc.isPotSection(s) ? " · взносы в котёл" : " · доход") : s.pot ? " · из общего котла" : "";
   function fillSections(selId, selected) {
     $(selId).innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}${selId === "tSection" ? esc(secTag(s)) : ""}</option>`).join("") +
       (selId === "tSection" && !P.sections.some(s => s.pot && !Calc.isIncomeSection(s)) ? `<option value="__pot">➕ Новый блок «Оплата из общего котла»</option>` : "");
