@@ -548,8 +548,10 @@
     const potSec = T.hasPotSection, pw = potWalletInfo(P.ym);
     $("totPotWrap").style.display = (potSec || pw) ? "" : "none";
     if (potSec || pw) {
-      $("totPot").textContent = fmt(T.pot.in - T.pot.out) + " лей";
-      $("totPotWrap").classList.toggle("neg", T.pot.in - T.pot.out < 0);
+      // Если выбран кошелёк котла — остаток берём из него (реальные деньги), иначе считаем по плану
+      const potLeft = pw ? pw.bal : T.pot.in - T.pot.out;
+      $("totPot").textContent = fmt(potLeft) + " лей";
+      $("totPotWrap").classList.toggle("neg", potLeft < 0);
       $("totPotSub").textContent = `по плану: внесено ${fmt(T.pot.in)} · потрачено ${fmt(T.pot.out)} из ${fmt(T.pot.outPlan)}` +
         (pw ? `. Кошелёк «${pw.w}»: сейчас ${fmt(pw.bal)}, за месяц пришло ${fmt(pw.inn)}, ушло ${fmt(pw.out)}` : "");
     }
@@ -562,9 +564,13 @@
       $("pairs").style.gridTemplateColumns = showPot && showMine ? "1fr 1fr" : "1fr";
       if (showPot) {
         // Крупная цифра — по плану: внесено − уже заплачено из котла. Реальный остаток кошелька котла (если выбран) — мелким шрифтом.
-        const bal = T.pot.in - T.pot.out;
+        // Кошелёк котла выбран в настройках — крупная цифра = его реальный баланс; расчёт по плану — мелким шрифтом.
+        const planBal = T.pot.in - T.pot.out, bal = pw ? pw.bal : planBal;
         $("pairPotV").textContent = fmt(bal) + " лей"; $("pairPotV").classList.toggle("neg", bal < 0);
-        $("pairPotS").textContent = `внесено ${fmt(T.pot.in)} · ещё заплатить ${fmt(Math.max(0, T.pot.outPlan - T.pot.out))}` + (pw ? ` · в кошельке «${pw.w}» ${fmt(pw.bal)}` : "");
+        const toPay = Math.max(0, T.pot.outPlan - T.pot.out);
+        $("pairPotS").textContent = pw
+          ? `в кошельке «${pw.w}» · ещё заплатить ${fmt(toPay)}` + (toPay > bal ? ` · не хватает ${fmt(toPay - bal)}` : "") + ` · по плану внесено ${fmt(T.pot.in)}, осталось ${fmt(planBal)}`
+          : `внесено ${fmt(T.pot.in)} · ещё заплатить ${fmt(toPay)}`;
       }
       if (showMine) {
         const m = T.mine.in - T.mine.out;
