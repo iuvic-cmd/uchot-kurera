@@ -193,8 +193,14 @@
     <label>Для какого месяца бюджета</label>
     <select id="tBm"></select>
     <div class="hint">Нужно, если платёж в одном месяце, а в бюджет идёт другого (например, газ за ноябрь, оплата в декабре).</div>
+    <label>Чьи деньги</label>
+    <select id="tFrom" onchange="fromChanged()">
+      <option value="mine">Мои деньги</option>
+      <option value="pot">Общий котёл</option>
+    </select>
+    <div class="hint" id="tFromHint"></div>
     <label>Блок</label>
-    <select id="tSection"></select>
+    <select id="tSection" onchange="syncFrom()"></select>
     <details class="more-f" id="tMore">
       <summary>Дополнительно</summary>
       <label>Заметка</label>
@@ -384,6 +390,24 @@
   const detectSrc = Plan.detectSrc;
 
   // ---- Автозадачи из «Финансов»: кредиты, кредитки, ломбард, регулярные платежи ----
+  // Автозадачи: ищем уже существующую задачу по id во ВСЕХ блоках (пользователь мог перенести её, например в «из общего котла»),
+  // новые кладём в блок secKey. Задачи, которых больше нет в списке, убираем из любого блока (если они не закрыты).
+  function applyAuto(pl, ym, secKey, secTitle, wanted, flag) {
+    const all = () => pl.sections.flatMap(s => s.tasks);
+    let sec = pl.sections.find(s => s.key === secKey);
+    const fresh = wanted.filter(w => !all().some(x => x.id === w.id));
+    if (!sec && fresh.length) { sec = { key: secKey, title: secTitle, tasks: [] }; pl.sections.push(sec); }
+    wanted.forEach(w => {
+      const t = all().find(x => x.id === w.id);
+      if (t) {
+        t.title = w.title; t.src = w.src; t.note = w.note;
+        if (!t.planEdited) t.plan = w.plan;
+      } else sec.tasks.push({ id: w.id, title: w.title, note: w.note, plan: w.plan, fact: 0, done: false, src: w.src, [flag]: true });
+    });
+    const ids = new Set(wanted.map(w => w.id));
+    pl.sections.forEach(x => { x.tasks = x.tasks.filter(t => !t[flag] || ids.has(t.id) || t.done || factOf(t, ym) > 0); });
+    if (sec && !sec.tasks.length && pl.sections.length > 1) pl.sections = pl.sections.filter(x => x !== sec);
+  }
   const FIN_KEY = "fin_auto";
   const autoOff = () => AppStorage.get("plan_auto_off", []) || [];
   const finWanted = () => autoOff().includes("group:fin") ? [] : Calc.finWanted().filter(w => !autoOff().includes(w.id));
@@ -396,20 +420,7 @@
     const manual = pl.sections.flatMap(s => s.tasks).filter(t => !t.fin && !t.sc);
     const wanted = finWanted().filter(w => !off.includes(w.id) && !manual.some(t =>
       (w.agg && t.src === w.agg) || t.src === w.src || String(t.title).toLowerCase().includes(String(w.name).toLowerCase())));
-    let sec = pl.sections.find(s => s.key === FIN_KEY);
-    if (!sec && wanted.length) { sec = { key: FIN_KEY, title: "🏦 Платежи из «Финансов»", tasks: [] }; pl.sections.push(sec); }
-    if (sec) {
-      wanted.forEach(w => {
-        const t = sec.tasks.find(x => x.id === w.id);
-        if (t) {
-          t.title = w.title; t.src = w.src; t.note = w.note;
-          if (!t.planEdited) t.plan = w.plan;
-        } else sec.tasks.push({ id: w.id, title: w.title, note: w.note, plan: w.plan, fact: 0, done: false, src: w.src, fin: true });
-      });
-      const ids = new Set(wanted.map(w => w.id));
-      sec.tasks = sec.tasks.filter(t => ids.has(t.id) || t.done || factOf(t, ym) > 0);
-      if (!sec.tasks.length && pl.sections.length > 1) pl.sections = pl.sections.filter(s => s !== sec);
-    }
+    applyAuto(pl, ym, FIN_KEY, "🏦 Платежи из «Финансов»", wanted, "fin");
     return JSON.stringify(pl) !== before;
   }
   function syncAllFinance() {
@@ -429,20 +440,7 @@
     const manual = pl.sections.flatMap(s => s.tasks).filter(t => !t.fin && !t.sc);
     const wanted = scWanted(ym).filter(w => !off.includes(w.id) && !manual.some(t =>
       t.src === w.src || w.kw.some(k => String(t.title).toLowerCase().includes(k))));
-    let sec = pl.sections.find(s => s.key === SC_KEY);
-    if (!sec && wanted.length) { sec = { key: SC_KEY, title: "🛵 Скутер: пора менять и оплатить", tasks: [] }; pl.sections.push(sec); }
-    if (sec) {
-      wanted.forEach(w => {
-        const t = sec.tasks.find(x => x.id === w.id);
-        if (t) {
-          t.title = w.title; t.src = w.src; t.note = w.note;
-          if (!t.planEdited) t.plan = w.plan;
-        } else sec.tasks.push({ id: w.id, title: w.title, note: w.note, plan: w.plan, fact: 0, done: false, src: w.src, sc: true });
-      });
-      const ids = new Set(wanted.map(w => w.id));
-      sec.tasks = sec.tasks.filter(t => ids.has(t.id) || t.done || factOf(t, ym) > 0);
-      if (!sec.tasks.length && pl.sections.length > 1) pl.sections = pl.sections.filter(s => s !== sec);
-    }
+    applyAuto(pl, ym, SC_KEY, "🛵 Скутер: пора менять и оплатить", wanted, "sc");
     return JSON.stringify(pl) !== before;
   }
 
@@ -629,8 +627,26 @@
   }
 
   // ---- Задача ----
+  // Подпись блока в списке: доход / из котла
+  const secTag = s => Calc.isIncomeSection(s) ? " · доход" : s.pot ? " · из общего котла" : "";
   function fillSections(selId, selected) {
-    $(selId).innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}</option>`).join("");
+    $(selId).innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}${selId === "tSection" ? esc(secTag(s)) : ""}</option>`).join("") +
+      (selId === "tSection" && !P.sections.some(s => s.pot && !Calc.isIncomeSection(s)) ? `<option value="__pot">➕ Новый блок «Оплата из общего котла»</option>` : "");
+  }
+  // «Чьи деньги» ↔ «Блок»: выбор котла переносит задачу в расходный блок котла (при его отсутствии — создаст), «мои» — в обычный расходный блок
+  const isPotOutSec = s => !!s && !!s.pot && !Calc.isIncomeSection(s);
+  const isMineOutSec = s => !!s && !s.pot && !Calc.isIncomeSection(s);
+  function syncFrom() {
+    const v = $("tSection").value, s = P.sections.find(x => x.key === v), inc = !!s && Calc.isIncomeSection(s);
+    $("tFrom").disabled = inc;
+    $("tFrom").value = v === "__pot" || isPotOutSec(s) ? "pot" : "mine";
+    $("tFromHint").textContent = inc ? "Это блок доходов — выбор не нужен." : $("tFrom").value === "pot" ? "Платёж идёт из общего котла: уменьшает остаток котла, а не ваши деньги." : "";
+  }
+  function fromChanged() {
+    const want = $("tFrom").value, cur = P.sections.find(x => x.key === $("tSection").value);
+    const target = want === "pot" ? (P.sections.find(isPotOutSec) ? P.sections.find(isPotOutSec).key : "__pot") : (P.sections.find(s => isMineOutSec(s) && s.key !== FIN_KEY) || P.sections.find(isMineOutSec) || {}).key;
+    if (target) $("tSection").value = target;
+    syncFrom();
   }
   function srcChanged() {
     const v = $("tSrc").value;
@@ -671,6 +687,7 @@
     srcChanged();
     updateLinkUi();
     fillSections("tSection", f ? f.sec.key : (secKey || P.sections[0].key));
+    syncFrom();
     $("tErr").textContent = "";
     $("taskModal").classList.add("on");
     if (!id) setTimeout(() => $("tTitle").focus(), 100);
@@ -771,7 +788,8 @@
         fact: src !== "manual" ? 0 : $("tFact").disabled ? num(f && f.task.fact) : Math.max(0, Math.round(num($("tFact").value))) };
     }
     const off = lock ? !!f.task.offPot : $("tOff").checked, bm = $("tBm").value;
-    const sec = P.sections.find(s => s.key === $("tSection").value);
+    let sec = P.sections.find(s => s.key === $("tSection").value);
+    if (!sec && $("tSection").value === "__pot") { sec = { key: "s_pot_" + Date.now(), title: "🏠 Оплата из общего котла", income: false, pot: true, tasks: [] }; P.sections.push(sec); }
 
     if (f) {
       if (!lock && data.src === "manual" && data.fact !== num(f.task.fact)) delete f.task.factAuto;
