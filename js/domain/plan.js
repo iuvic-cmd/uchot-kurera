@@ -42,10 +42,10 @@
         }, 0);
         const hasInc = P.sections.some(isIncSec) || inc.length > 0, incPlan = sum(inc, planOf), incFact = sum(inc, f);
         const offPlan = sum(all.filter(t => t.offPot), planOf);
-        const grp = (isInc, isPot) => rows.filter(r => r.inc === isInc && !!r.s.pot === isPot).map(r => r.t);
+        const grp = (isInc, isPot) => rows.filter(r => r.inc === isInc && !!Calc.isPotSection(r.s) === isPot).map(r => r.t);
         return {
             plan, fact, diff: fact - plan, left, hasInc, incPlan, incFact, offPlan, balance: incPlan - (plan - offPlan),
-            hasPotSection: P.sections.some(s => s.pot),
+            hasPotSection: P.sections.some(s => Calc.isPotSection(s)),
             pot: { in: sum(grp(true, true), f), out: sum(grp(false, true), f), outPlan: sum(grp(false, true), planOf) },
             mine: { in: sum(grp(true, false), f), out: sum(grp(false, false), f), outPlan: sum(grp(false, false), planOf) },
             sections: Object.fromEntries(P.sections.map(s => [s.key, { plan: sum(s.tasks, planOf), fact: sum(s.tasks, f) }]))
