@@ -211,11 +211,6 @@
     <div class="hint" id="tFromHint"></div>
     <label>Блок</label>
     <select id="tSection" onchange="syncFrom()"></select>
-    <div id="tWalletWrap">
-      <label>Кошелёк (необязательно)</label>
-      <select id="tWallet"></select>
-      <div class="hint" id="tWalletHint"></div>
-    </div>
     <details class="more-f" id="tMore">
       <summary>Дополнительно</summary>
       <label>Заметка</label>
@@ -342,7 +337,6 @@
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
 <script src="js/domain/selectors.js"></script>
-<script src="js/domain/finance-api.js"></script>
 <script src="js/domain/plan.js"></script>
 <script>
   Theme.init();
@@ -554,10 +548,8 @@
     const potSec = T.hasPotSection, pw = potWalletInfo(P.ym);
     $("totPotWrap").style.display = (potSec || pw) ? "" : "none";
     if (potSec || pw) {
-      // Если выбран кошелёк котла — остаток берём из него (реальные деньги), иначе считаем по плану
-      const potLeft = pw ? pw.bal : T.pot.in - T.pot.out;
-      $("totPot").textContent = fmt(potLeft) + " лей";
-      $("totPotWrap").classList.toggle("neg", potLeft < 0);
+      $("totPot").textContent = fmt(T.pot.in - T.pot.out) + " лей";
+      $("totPotWrap").classList.toggle("neg", T.pot.in - T.pot.out < 0);
       $("totPotSub").textContent = `по плану: внесено ${fmt(T.pot.in)} · потрачено ${fmt(T.pot.out)} из ${fmt(T.pot.outPlan)}` +
         (pw ? `. Кошелёк «${pw.w}»: сейчас ${fmt(pw.bal)}, за месяц пришло ${fmt(pw.inn)}, ушло ${fmt(pw.out)}` : "");
     }
@@ -570,13 +562,9 @@
       $("pairs").style.gridTemplateColumns = showPot && showMine ? "1fr 1fr" : "1fr";
       if (showPot) {
         // Крупная цифра — по плану: внесено − уже заплачено из котла. Реальный остаток кошелька котла (если выбран) — мелким шрифтом.
-        // Кошелёк котла выбран в настройках — крупная цифра = его реальный баланс; расчёт по плану — мелким шрифтом.
-        const planBal = T.pot.in - T.pot.out, bal = pw ? pw.bal : planBal;
+        const bal = T.pot.in - T.pot.out;
         $("pairPotV").textContent = fmt(bal) + " лей"; $("pairPotV").classList.toggle("neg", bal < 0);
-        const toPay = Math.max(0, T.pot.outPlan - T.pot.out);
-        $("pairPotS").textContent = pw
-          ? `в кошельке «${pw.w}» · ещё заплатить ${fmt(toPay)}` + (toPay > bal ? ` · не хватает ${fmt(toPay - bal)}` : "") + ` · по плану внесено ${fmt(T.pot.in)}, осталось ${fmt(planBal)}`
-          : `внесено ${fmt(T.pot.in)} · ещё заплатить ${fmt(toPay)}`;
+        $("pairPotS").textContent = `внесено ${fmt(T.pot.in)} · ещё заплатить ${fmt(Math.max(0, T.pot.outPlan - T.pot.out))}` + (pw ? ` · в кошельке «${pw.w}» ${fmt(pw.bal)}` : "");
       }
       if (showMine) {
         const m = T.mine.in - T.mine.out;
@@ -602,34 +590,10 @@
 
   // Галочка: если факт вводится вручную и пуст — ставим факт = плану (с пометкой factAuto).
   // При снятии галочки такой факт сбрасывается.
-  // Взнос в котёл: закрытие задачи блока котла создаёт доход на кошелёк котла (настройки плана), снятие галочки — отменяет.
-  // t.potOp хранит id операции: повторное закрытие не создаст дубль.
-  function syncPotOp(sec, t, val) {
-    const cfg = AppStorage.get("plan_cfg", {}) || {}, inc = Plan.isIncTask(t, sec);
-    // Кошелёк: выбранный в задаче; для взносов блока котла — кошелёк котла из настроек плана
-    const w = t.wallet || (inc && Calc.isPotSection(sec) ? cfg.potWallet : "");
-    if (t.potOp && !FinanceAPI.exists(t.potOp)) { delete t.potOp; delete t.potOpAmt; }
-    if (!val && t.potOp) {
-      try { FinanceAPI.undo(t.potOp); delete t.potOp; delete t.potOpAmt; } catch (e) { alert("Кошелёк: " + e.message); return false; }
-      return true;
-    }
-    if (!val || !w || t.fin || t.sc || t.offPot || isAuto(t) || t.potOp) return true;
-    const amt = num(t.fact) || num(t.plan);
-    if (!(amt > 0)) return true;
-    try {
-      const date = P.ym === curYm() ? undefined : P.ym + "-01";
-      const o = { date, wallet: w, amount: amt, note: t.title + " (план " + P.ym + ")" };
-      t.potOp = inc ? FinanceAPI.receive({ ...o, category: Calc.isPotSection(sec) ? "Взнос в котёл" : "Доход из плана" })
-                    : FinanceAPI.spend({ ...o, category: "Расход из плана" });
-      t.potOpAmt = amt;
-    } catch (e) { alert("Кошелёк «" + w + "»: " + e.message); return false; }
-    return true;
-  }
   function toggleDone(id, val) {
     const f = findTask(id);
     if (!f) return;
     const t = f.task;
-    if (!syncPotOp(f.sec, t, val)) { render(); return; }   // операция не прошла — галочку не меняем
     t.done = val;
     if (!isAuto(t)) {
       if (val && !num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
@@ -744,19 +708,9 @@
     updateLinkUi();
     fillSections("tSection", f ? f.sec.key : (secKey || P.sections[0].key));
     syncFrom();
-    fillWalletSelect(f ? f.task.wallet : "", lock);
     $("tErr").textContent = "";
     $("taskModal").classList.add("on");
     if (!id) setTimeout(() => $("tTitle").focus(), 100);
-  }
-  // Выбор кошелька задачи: закрытие задачи создаёт в «Финансах» доход (для приходов) или трату (для расходов) на этот кошелёк
-  function fillWalletSelect(cur, lock) {
-    const vals = AppStorage.get("valyuty", {}) || {}, cfg = AppStorage.get("plan_cfg", {}) || {};
-    const wl = Object.keys(State.getWallets() || {}).filter(w => !vals[w]);
-    const def = cfg.potWallet ? `по умолчанию: «${cfg.potWallet}» для взносов в котёл` : "не выбран";
-    $("tWallet").innerHTML = `<option value="">— не выбран (${esc(def)}) —</option>` + wl.map(w => `<option value="${esc(w)}"${w === cur ? " selected" : ""}>${esc(w)}</option>`).join("");
-    $("tWalletWrap").style.display = lock ? "none" : "";
-    $("tWalletHint").textContent = "Если выбрать: при закрытии задачи в «Финансах» создастся доход (для приходов) или трата (для расходов) на этот кошелёк; при снятии галочки операция отменится.";
   }
   function closeTaskModal() { $("taskModal").classList.remove("on"); editingTaskId = null; }
 
@@ -853,7 +807,7 @@
       data = { title, src, note: $("tNote").value.trim(), plan,
         fact: src !== "manual" ? 0 : $("tFact").disabled ? num(f && f.task.fact) : Math.max(0, Math.round(num($("tFact").value))) };
     }
-    const off = lock ? !!f.task.offPot : $("tOff").checked, bm = $("tBm").value, wallet = lock ? "" : $("tWallet").value;
+    const off = lock ? !!f.task.offPot : $("tOff").checked, bm = $("tBm").value;
     let sec = P.sections.find(s => s.key === $("tSection").value);
     if (!sec && $("tSection").value === "__pot") { sec = { key: "s_pot_" + Date.now(), title: "🏠 Оплата из общего котла", income: false, pot: true, tasks: [] }; P.sections.push(sec); }
 
@@ -863,20 +817,15 @@
       else Object.assign(f.task, data);
       const saved = findTask(editingTaskId);
       if (saved) {
-        if (!lock) { if (wallet) saved.task.wallet = wallet; else delete saved.task.wallet; }
         if (off) saved.task.offPot = true; else delete saved.task.offPot;
         if (bm && bm !== P.ym) saved.task.bm = bm; else delete saved.task.bm;
       }
     } else {
       const nt = { id: newId(), done: false, ...data };
-      if (wallet) nt.wallet = wallet;
       if (off) nt.offPot = true;
       if (bm && bm !== P.ym) nt.bm = bm;
       sec.tasks.push(nt);
     }
-    // Сумма/кошелёк/блок изменились у уже проведённой задачи — операцию пересоздаём
-    const fin = editingTaskId ? findTask(editingTaskId) : null;
-    if (fin && (fin.task.potOp || (fin.task.done && fin.task.wallet))) { if (syncPotOp(fin.sec, fin.task, false)) { if (fin.task.done) syncPotOp(fin.sec, fin.task, true); } }
     persist(); closeTaskModal(); render();
   }
 
