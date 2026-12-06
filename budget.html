@@ -158,6 +158,17 @@ function render() {
     <button class="btn btn-line" style="margin-top:10px;margin-bottom:0" onclick="openCfg()">⚙ Параметры (зарплата, откладывание)</button>
   </div>`;
 
+  // 1б. Запас: сколько настроено откладывать и сколько реально отложено
+  {
+    const R = Calc.reserve(ym), pct = B.save > 0 ? Math.round(R.in / B.save * 100) : 0;
+    h += `<div class="card">
+      <h2>🛡 Запас (откладываю)</h2>
+      <div class="row"><div>Настроено в месяц<div class="mut">${B.save > 0 ? "параметры бюджета" : "не задано — «⚙ Параметры»"}</div></div><b>${fmt(B.save)}</b></div>
+      ${B.save > 0 ? `<div class="row"><div>Отложено в запас<div class="mut">переводы в копилку за месяц</div></div><b>${fmt(R.in)} / ${fmt(B.save)}</b></div>${bar(pct, pct >= 100 ? "" : "o", null)}<div class="mut">${pct}% · ${R.in >= B.save ? "цель месяца выполнена" : "осталось отложить " + fmt(r2(B.save - R.in))}</div>` : ""}
+      ${R.out > 0 ? `<div class="row"><div>Снято из запаса<div class="mut">траты и переводы из копилки</div></div><b class="r">−${fmt(R.out)}</b></div><div class="mut">Итого за месяц: ${R.net < 0 ? "−" : ""}${fmt(Math.abs(R.net))}</div>` : ""}
+    </div>`;
+  }
+
   // 2. Сколько можно тратить в день
   if (!isFuture && ym === curYm()) {
     const over = B.cats.filter(c => c.st === "r").length;
