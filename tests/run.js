@@ -495,9 +495,9 @@ function planEnv() {
 test("итоги: расходы без доходов, остаток, котёл и «мои», совпадает с Calc.planSummary", () => {
     const { e, plan } = planEnv();
     const T = e.run("Plan.totals(State_plan(), Calc.planOps())".replace("State_plan()", "AppStorage.get('plans')['2026-12']"));
-    near(T.plan, 2700); near(T.fact, 300 + 0 + 100 + 300); near(T.diff, T.fact - 2700);
+    near(T.plan, 2700); near(T.fact, 300 + 500 + 100 + 300);   // «Свет» закрыт галочкой без факта = оплачен по плану (500) near(T.diff, T.fact - 2700);
     near(T.incPlan, 5000); near(T.incFact, 4000); near(T.offPlan, 400); near(T.balance, 5000 - (2700 - 400));
-    near(T.pot.in, 4000); near(T.pot.out, 300); near(T.pot.outPlan, 1500); near(T.mine.in, 0); near(T.mine.out, 400); assert.ok(T.hasInc && T.hasPotSection);
+    near(T.pot.in, 4000); near(T.pot.out, 800); near(T.pot.outPlan, 1500); near(T.mine.in, 0); near(T.mine.out, 400); assert.ok(T.hasInc && T.hasPotSection);
     near(T.sections.my.plan, 1200);
     const S = e.run("Calc.planSummary('2026-12')");
     near(S.plan, T.plan); near(S.fact, T.fact); near(S.left, T.left); assert.strictEqual(S.count, 4);
@@ -824,6 +824,31 @@ test("отчёт по категориям: подкатегории и оста
     assert.strictEqual(JSON.stringify(o.list), JSON.stringify([["Еда", 45], ["Дом", 7]]));
     assert.strictEqual(JSON.stringify(o.subs), JSON.stringify({ "Еда": [["Кафе", 40], ["без подкатегории", 5]] }));
     assert.strictEqual(o.total, 52);
+});
+
+test("взносы в «Общий котёл (10 000)» считаются приходом котла, а не моим доходом (даже при pot:false)", () => {
+    const e = load("2026-12-05");
+    const T = (id, plan, fact) => ({ id, title: "x" + id, plan, fact, done: fact >= plan, src: "manual" });
+    const P = { ym: "2026-12", sections: [
+        { key: "a", title: "💵 Общий котёл (10 000)", pot: false, tasks: [T("1", 10000, 10000)] },
+        { key: "b", title: "Оплата ЖКХ (из общего котла)", pot: true, income: false, tasks: [T("2", 8000, 700)] },
+        { key: "c", title: "💼 Личный доход (не в общий котёл)", income: true, pot: false, tasks: [T("3", 16000, 16000)] }] };
+    const t = e.win.Plan.totals(P, []);
+    assert.strictEqual(t.pot.in, 10000);
+    assert.strictEqual(t.pot.out, 700);
+    assert.strictEqual(t.mine.in, 16000);
+});
+
+test("закрытая галочкой задача без операции считается оплаченной по плану (в т.ч. из котла)", () => {
+    const e = load("2026-12-05");
+    const P = { ym: "2026-12", sections: [
+        { key: "a", title: "Оплата (из общего котла)", pot: true, income: false, tasks: [
+            { id: "1", title: "Вода", plan: 600, fact: 600, done: true, src: "manual" },
+            { id: "2", title: "Интернет", plan: 220, fact: 0, done: true, src: "manual" },
+            { id: "3", title: "Газ", plan: 4000, fact: 0, done: false, src: "manual" }] }] };
+    const t = e.win.Plan.totals(P, []);
+    assert.strictEqual(t.pot.out, 820);
+    assert.strictEqual(t.fact, 820);
 });
 
 Promise.all(pending).then(() => {
