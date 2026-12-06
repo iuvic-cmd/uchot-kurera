@@ -381,7 +381,7 @@
         pl.sections.forEach(sec => sec.tasks.filter(t => !isIncomeTask(t, sec)).forEach(t => {
             const linked = OPS.some(o => o.pt === ym + "|" + t.id), auto = isAuto(t) || linked, p = pnum(t.plan), f = auto ? Math.round(autoFact(t.src, ym, OPS, t.id)) : pnum(t.fact);
             const done = !!(t.done || (auto && p > 0 && f >= p));
-            plan += p; fact += f; count++;
+            plan += p; fact += done && !f ? p : f; count++;   // закрытая задача = оплачена минимум на сумму плана (как в итогах страницы «План»)
             covered += done ? p : Math.min(f, p);
             if (!done) open.push({ id: t.id, title: t.title, sec: sec.title || "", src: t.src || "", fin: !!t.fin, sc: !!t.sc, bud: t.bud === "on" || t.bud === "off" ? t.bud : "", bm: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(t.bm || "")) ? t.bm : "", plan: p, fact: f, left: Math.max(0, p - f) });
         }));
