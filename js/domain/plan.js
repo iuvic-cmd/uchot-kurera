@@ -32,7 +32,10 @@
 
     // ---- Итоги плана: расходы (без блоков доходов), доходы, остаток, котёл и «мои» ----
     function totals(P, OPS) {
-        const ym = P.ym, f = t => factOf(t, ym, OPS), sum = (arr, fn) => arr.reduce((a, t) => a + fn(t), 0), planOf = t => num(t.plan);
+        const ym = P.ym, sum = (arr, fn) => arr.reduce((a, t) => a + fn(t), 0), planOf = t => num(t.plan);
+        // Факт для итогов: закрытая задача без факта (галочка, операции в журнале нет) считается оплаченной на сумму плана —
+        // так же, как показывает строка («✓ 220»: факт или, если его нет, план).
+        const f = t => { const v = factOf(t, ym, OPS); return isDone(t, ym, OPS) && !v ? planOf(t) : v; };
         const rows = P.sections.flatMap(s => s.tasks.map(t => ({ t, s, inc: isIncTask(t, s) })));
         const all = rows.filter(r => !r.inc).map(r => r.t), inc = rows.filter(r => r.inc).map(r => r.t);
         const plan = sum(all, planOf), fact = sum(all, f);
