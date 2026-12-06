@@ -191,7 +191,7 @@
       <input id="tFact" inputmode="decimal" placeholder="0">
     </div>
     <label>Для какого месяца бюджета</label>
-    <select id="tBm"></select>
+    <div style="display:flex;gap:8px;align-items:center"><input type="month" id="tBm" style="flex:1;min-width:0"><button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="$('tBm').value=''">Как у плана</button></div>
     <div class="hint">Нужно, если платёж в одном месяце, а в бюджет идёт другого (например, газ за ноябрь, оплата в декабре).</div>
     <label>Чьи деньги</label>
     <select id="tFrom" onchange="fromChanged()">
@@ -654,14 +654,8 @@
     $("tCat").placeholder = v === "debt" ? "Имя из долгов, например Иван" : v === "inc" ? "Категория дохода, например Зарплата" : "Категория, например Топливо";
     $("tFactWrap").style.display = v === "manual" ? "block" : "none";
   }
-  // «Месяц бюджета»: от месяца плана −1 до +3; уже сохранённое значение вне диапазона тоже остаётся в списке
-  function fillBudgetMonths(cur) {
-    const list = [-1, 0, 1, 2, 3].map(n => Plan.addMonth(P.ym, n));
-    if (cur && !list.includes(cur)) list.push(cur);
-    list.sort();
-    $("tBm").innerHTML = `<option value="">Как у плана (${esc(Plan.monthLabel(P.ym))})</option>` +
-      list.filter(m => m !== P.ym).map(m => `<option value="${m}"${m === cur ? " selected" : ""}>${esc(Plan.monthLabel(m))}</option>`).join("");
-  }
+  // «Месяц бюджета»: календарь (любой месяц и год). Пусто = «как у плана».
+  function fillBudgetMonths(cur) { $("tBm").value = cur && cur !== P.ym ? cur : ""; }
   function openTaskModal(id, secKey) {
     editingTaskId = id;
     const f = id ? findTask(id) : null;
