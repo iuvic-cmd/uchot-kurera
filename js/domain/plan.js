@@ -45,12 +45,14 @@
         }, 0);
         const hasInc = P.sections.some(isIncSec) || inc.length > 0, incPlan = sum(inc, planOf), incFact = sum(inc, f);
         const offPlan = sum(all.filter(t => t.offPot), planOf);
+        const cash = arr => arr.filter(t => !t.offPot);
         const grp = (isInc, isPot) => rows.filter(r => r.inc === isInc && !!Calc.isPotSection(r.s) === isPot).map(r => r.t);
         return {
             plan, fact, diff: fact - plan, left, hasInc, incPlan, incFact, offPlan, balance: incPlan - (plan - offPlan),
             hasPotSection: P.sections.some(s => Calc.isPotSection(s)),
-            pot: { in: sum(grp(true, true), f), out: sum(grp(false, true), f), outPlan: sum(grp(false, true), planOf) },
-            mine: { in: sum(grp(true, false), f), out: sum(grp(false, false), f), outPlan: sum(grp(false, false), planOf) },
+            // «Потрачено» и «из»: платежи с кредитки (offPot) — не из ваших денег, в остаток котла и «моих» не входят
+            pot: { in: sum(grp(true, true), f), out: sum(cash(grp(false, true)), f), outPlan: sum(cash(grp(false, true)), planOf) },
+            mine: { in: sum(grp(true, false), f), out: sum(cash(grp(false, false)), f), outPlan: sum(cash(grp(false, false)), planOf) },
             sections: Object.fromEntries(P.sections.map(s => [s.key, { plan: sum(s.tasks, planOf), fact: sum(s.tasks, f) }]))
         };
     }
