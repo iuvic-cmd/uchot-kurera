@@ -353,6 +353,13 @@
     // версии) — по названию («Доходы», «Зарплата», «Поступления»). Задача с источником «зарплата»/«доходы по категории»
     // — доход, даже если лежит в расходном блоке. Доходы в расходы плана никогда не входят.
     const INC_TITLE_RE = /^[^A-Za-zА-Яа-яЁё0-9]*(доход|зарплат|поступлен|приход|общий\s+кот[её]л|взнос)/i;   // «Общий котёл (10 000)» — это взносы В котёл, т.е. приход
+    // Блок «Общий котёл (10 000)» / «Взносы» — взносы В котёл: доходный блок котла, даже если флаг pot не стоит
+    const POT_FILL_RE = /^[^A-Za-zА-Яа-яЁё0-9]*(общий\s+кот[её]л|взнос)/i;
+    function isPotSection(sec) {
+        if (!sec) return false;
+        if (sec.pot === true) return true;
+        return isIncomeSection(sec) && POT_FILL_RE.test(String(sec.title || ""));
+    }
     function isIncomeSection(sec) {
         if (!sec) return false;
         if (sec.income === true) return true;
@@ -609,5 +616,5 @@
   }
 
   global.Calc = { normOp, ops, isExpense, isIncome, salary, setSalaryClosed, setSalaryPeriodClosed, salaryReceipts, month, kmDeltas, scooter, scItems, lombard,
-        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isIncomeTask, finWanted, scWanted, paymentsDue, budget, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
+        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, paymentsDue, budget, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
 })(window);
