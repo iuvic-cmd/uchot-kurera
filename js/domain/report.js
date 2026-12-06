@@ -79,7 +79,19 @@
         const cats = {};
         expenseOps.forEach(o => { const c = o.cat || "Без категории"; cats[c] = (cats[c] || 0) + Math.abs(num(o.amount)); });
         const list = Object.entries(cats).sort((a, b) => b[1] - a[1]);
-        return { list, total: list.reduce((a, [, v]) => a + v, 0) };
+        // subs: { категория: [[подкатегория, сумма], …] } — только для операций с подкатегорией; «без подкатегории» — остаток
+        const subs = {};
+        expenseOps.forEach(o => {
+            if (!o.sub) return;
+            const c = o.cat || "Без категории", m = subs[c] || (subs[c] = {});
+            m[o.sub] = (m[o.sub] || 0) + Math.abs(num(o.amount));
+        });
+        Object.keys(subs).forEach(c => {
+            const arr = Object.entries(subs[c]).sort((a, b) => b[1] - a[1]), rest = cats[c] - arr.reduce((a, [, v]) => a + v, 0);
+            if (rest > 0.004) arr.push(["без подкатегории", rest]);
+            subs[c] = arr;
+        });
+        return { list, total: list.reduce((a, [, v]) => a + v, 0), subs };
     }
 
     // Строка про начало журнала операций (чтобы не путать «нет расходов» и «журнал ещё не велся»)
