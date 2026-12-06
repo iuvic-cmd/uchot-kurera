@@ -32,6 +32,12 @@
     .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
     .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .25s; }
     .sum-sub { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--text-dim); }
+    .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .pairs > div { min-width: 0; }
+    .pairs small { display: block; font-size: 12px; font-weight: 700; color: var(--muted, #8e8e93); text-transform: uppercase; letter-spacing: .3px; }
+    .pairs b { display: block; font-size: 26px; font-weight: 800; color: var(--accent); margin: 2px 0; overflow-wrap: anywhere; }
+    .pairs b.neg { color: var(--red); }
+    .pairs i { display: block; font-style: normal; font-size: 12px; color: var(--muted, #8e8e93); }
     .sum-inc { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
     .sum details { margin-top: 10px; }
     .sum summary { font-size: 13px; color: var(--accent); cursor: pointer; font-weight: 600; }
@@ -120,6 +126,10 @@
     <div class="bar"><i id="barFill"></i></div>
     <div class="sum-sub"><span id="sumPaid"></span><span id="sumCnt"></span></div>
     <div class="sum-inc" id="sumInc" style="display:none"></div>
+    <div class="pairs" id="pairs" style="display:none">
+      <div id="pairPot"><small>💵 В котле осталось</small><b id="pairPotV">0</b><i id="pairPotS"></i></div>
+      <div id="pairMine"><small>👤 Мои остались</small><b id="pairMineV">0</b><i id="pairMineS"></i></div>
+    </div>
     <details>
       <summary>Подробнее</summary>
       <div class="totals">
@@ -545,6 +555,24 @@
       $("totPot").textContent = fmt(T.pot.in - T.pot.out) + " лей";
       $("totPotWrap").classList.toggle("neg", T.pot.in - T.pot.out < 0);
       $("totPotSub").textContent = `внесено ${fmt(T.pot.in)} · потрачено ${fmt(T.pot.out)} из ${fmt(T.pot.outPlan)}`;
+    }
+    // Крупные итоги котла и «моих» в главной карточке
+    {
+      const showPot = !!(potSec || pw), showMine = !!T.hasInc;
+      $("pairs").style.display = showPot || showMine ? "" : "none";
+      $("pairPot").style.display = showPot ? "" : "none";
+      $("pairMine").style.display = showMine ? "" : "none";
+      $("pairs").style.gridTemplateColumns = showPot && showMine ? "1fr 1fr" : "1fr";
+      if (showPot) {
+        const bal = pw ? pw.bal : T.pot.in - T.pot.out;
+        $("pairPotV").textContent = fmt(bal) + " лей"; $("pairPotV").classList.toggle("neg", bal < 0);
+        $("pairPotS").textContent = `внесено ${fmt(T.pot.in)} · ещё заплатить ${fmt(Math.max(0, T.pot.outPlan - T.pot.out))}`;
+      }
+      if (showMine) {
+        const m = T.mine.in - T.mine.out;
+        $("pairMineV").textContent = fmt(m) + " лей"; $("pairMineV").classList.toggle("neg", m < 0);
+        $("pairMineS").textContent = `получено ${fmt(T.mine.in)} · потрачено ${fmt(T.mine.out)}`;
+      }
     }
     $("totMineWrap").style.display = T.hasInc ? "" : "none";
     if (T.hasInc) {
