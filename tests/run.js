@@ -497,7 +497,7 @@ test("итоги: расходы без доходов, остаток, котё
     const T = e.run("Plan.totals(State_plan(), Calc.planOps())".replace("State_plan()", "AppStorage.get('plans')['2026-12']"));
     near(T.plan, 2700); near(T.fact, 300 + 500 + 100 + 300);   // «Свет» закрыт галочкой без факта = оплачен по плану (500) near(T.diff, T.fact - 2700);
     near(T.incPlan, 5000); near(T.incFact, 4000); near(T.offPlan, 400); near(T.balance, 5000 - (2700 - 400));
-    near(T.pot.in, 4000); near(T.pot.out, 800); near(T.pot.outPlan, 1500); near(T.mine.in, 0); near(T.mine.out, 400); assert.ok(T.hasInc && T.hasPotSection);
+    near(T.pot.in, 4000); near(T.pot.out, 800); near(T.pot.outPlan, 1500); near(T.mine.in, 0); near(T.mine.out, 300); near(T.mine.outPlan, 800);   // «Кафе» с кредитки (offPot) в «моих» не считается assert.ok(T.hasInc && T.hasPotSection);
     near(T.sections.my.plan, 1200);
     const S = e.run("Calc.planSummary('2026-12')");
     near(S.plan, T.plan); near(S.fact, T.fact); near(S.left, T.left); assert.strictEqual(S.count, 4);
