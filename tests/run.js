@@ -816,6 +816,16 @@ test("стандартный набор: чистая установка сод�
     assert.strictEqual(JSON.stringify(e.run("FinanceAPI.categoriesSeed()")), JSON.stringify({ categories: 0, subs: 0 }));
 });
 
+test("отчёт по категориям: подкатегории и остаток «без подкатегории»", () => {
+    const e = load("2026-12-06");
+    const r = e.run(`JSON.stringify(Report.categoryTotals([
+        { cat: "Еда", sub: "Кафе", amount: 30 }, { cat: "Еда", sub: "Кафе", amount: 10 }, { cat: "Еда", amount: 5 }, { cat: "Дом", amount: 7 }]))`);
+    const o = JSON.parse(r);
+    assert.strictEqual(JSON.stringify(o.list), JSON.stringify([["Еда", 45], ["Дом", 7]]));
+    assert.strictEqual(JSON.stringify(o.subs), JSON.stringify({ "Еда": [["Кафе", 40], ["без подкатегории", 5]] }));
+    assert.strictEqual(o.total, 52);
+});
+
 Promise.all(pending).then(() => {
     console.log("\n" + passed + " passed, " + failed + " failed");
     process.exit(failed ? 1 : 0);
