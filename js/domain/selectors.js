@@ -528,6 +528,25 @@
     return "";
   }
 
+
+  // Запас («Откладываю»): сколько за месяц реально ушло в кошельки целей (копилку) и сколько снято оттуда.
+  // Кошельки целей берутся из celi (поле koshel). Перевод в такой кошелёк и операция «Цель/in» — отложено;
+  // перевод/трата из него и «Цель/out» — снято.
+  function reserve(ym) {
+    ym = ym || curYm();
+    const goals = AppStorage.get("celi", {}) || {};
+    const ws = new Set(Object.keys(goals).map(k => (goals[k] && goals[k].koshel) || k));
+    let inn = 0, out = 0;
+    (State.getOps() || []).forEach(o => {
+      if (!o || typeof o !== "object" || !String(o.data || o.date || "").startsWith(ym)) return;
+      const s = +o.summa || 0;
+      if (o.tip === "Перевод") { if (ws.has(o.kuda) && !ws.has(o.koshel)) inn += s; if (ws.has(o.koshel) && !ws.has(o.kuda)) out += s; }
+      else if (o.tip === "Цель") { if (o.napr === "in") inn += s; else if (o.napr === "out") out += s; }
+      else if (o.tip === "Трата" && ws.has(o.koshel)) out += s;
+    });
+    return { in: UI.r2(inn), out: UI.r2(out), net: UI.r2(inn - out), wallets: Array.from(ws) };
+  }
+
   function budget(m) {
     m = m || curYm();
     const exists = budgetExists(m), cfg = budgetCfg(m), limits = budgetLimits(m), notes = budgetNotes(m), today = UI.date.local(), cur = curYm();
@@ -616,5 +635,5 @@
   }
 
   global.Calc = { normOp, ops, isExpense, isIncome, salary, setSalaryClosed, setSalaryPeriodClosed, salaryReceipts, month, kmDeltas, scooter, scItems, lombard,
-        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, paymentsDue, budget, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
+        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, paymentsDue, reserve, budget, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
 })(window);
