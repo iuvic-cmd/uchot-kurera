@@ -337,6 +337,7 @@
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
 <script src="js/domain/selectors.js"></script>
+<script src="js/domain/finance-api.js"></script>
 <script src="js/domain/plan.js"></script>
 <script>
   Theme.init();
@@ -596,10 +597,31 @@
 
   // Галочка: если факт вводится вручную и пуст — ставим факт = плану (с пометкой factAuto).
   // При снятии галочки такой факт сбрасывается.
+  // Взнос в котёл: закрытие задачи блока котла создаёт доход на кошелёк котла (настройки плана), снятие галочки — отменяет.
+  // t.potOp хранит id операции: повторное закрытие не создаст дубль.
+  function syncPotOp(sec, t, val) {
+    const w = (AppStorage.get("plan_cfg", {}) || {}).potWallet;
+    if (!w || !Calc.isPotSection(sec) || !Plan.isIncTask(t, sec) || isAuto(t)) return true;
+    try {
+      if (val) {
+        if (t.potOp && FinanceAPI.exists(t.potOp)) return true;
+        const amt = num(t.fact) || num(t.plan);
+        if (!(amt > 0)) return true;
+        const date = P.ym === curYm() ? undefined : P.ym + "-01";
+        t.potOp = FinanceAPI.receive({ date, wallet: w, amount: amt, category: "Взнос в котёл", note: t.title + " (план " + P.ym + ")" });
+        t.potOpAmt = amt;
+      } else if (t.potOp) {
+        if (FinanceAPI.exists(t.potOp)) FinanceAPI.undo(t.potOp);
+        delete t.potOp; delete t.potOpAmt;
+      }
+    } catch (e) { alert("Кошелёк котла: " + e.message); return false; }
+    return true;
+  }
   function toggleDone(id, val) {
     const f = findTask(id);
     if (!f) return;
     const t = f.task;
+    if (!syncPotOp(f.sec, t, val)) { render(); return; }   // операция не прошла — галочку не меняем
     t.done = val;
     if (!isAuto(t)) {
       if (val && !num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
