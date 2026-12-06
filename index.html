@@ -135,6 +135,8 @@ details.tree.d>summary{background:var(--subtle-bg);color:var(--accent);font-weig
       <span class="badge" id="realTimeClock">--:--</span>
       <span class="badge" id="monthlyCounter" style="font-weight:600">📦 0</span>
       <span class="badge" id="monthlyMoney" style="font-weight:600">💰 0 лей</span>
+      <span class="badge" id="halfOne" style="font-weight:700">1–15: 0 лей</span>
+      <span class="badge" id="halfTwo" style="font-weight:700">16–31: 0 лей</span>
     </div>
     <div class="head-tools">
       <a href="settings.html" class="gear" title="Настройки">⚙</a>
@@ -360,6 +362,13 @@ function updateMonthCounter(){
   const night=sum(days,d=>d.nightOrders||0),ap=sum(days,d=>d.apOrders||0),money=sum(days,d=>d.total||0);
   const el=$("monthlyCounter");el.textContent=`📦 ${night+ap}`;el.title=`🌙${night} 📦${ap}`;
   const m=$("monthlyMoney");m.textContent=`💰 ${money.toLocaleString("ru-RU")} лей`;m.title=`К получению за ${MONTHS[currentDate.getMonth()]}`;
+  // Зарплата в два захода: 1–15 и 16–конец месяца
+  const dayOf=d=>+String(d.date).slice(8,10)||0, last=new Date(currentDate.getFullYear(),currentDate.getMonth()+1,0).getDate();
+  const h1=days.filter(d=>dayOf(d)<=15),h2=days.filter(d=>dayOf(d)>15);
+  const fm=n=>Math.round(n).toLocaleString("ru-RU")+" лей", cnt=a=>sum(a,d=>(d.nightOrders||0)+(d.apOrders||0));
+  const a=$("halfOne"),b=$("halfTwo");
+  if(a){a.textContent=`1–15: ${fm(sum(h1,d=>d.total||0))}`;a.title=`Заказов: ${cnt(h1)}`}
+  if(b){b.textContent=`16–${last}: ${fm(sum(h2,d=>d.total||0))}`;b.title=`Заказов: ${cnt(h2)}`}
 }
 function refreshAll(){renderCal();updateMonthCounter();loadHistory();displayOrdersLog();renderStatusGrid();renderShiftOverview();fillSetupForm();renderSalary()}
 
