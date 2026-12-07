@@ -728,5 +728,21 @@
         }
     };
 
+    // Звуки операций (если подключён Notify/Sound): у каждого вида операции свой. Ошибка — звука нет (его даёт уведомление об ошибке).
+    {
+        const SND = { spend: "spend", cardBuy: "spend", cardFee: "spend", receive: "income", debtNew: "income", transfer: "transfer", convert: "transfer",
+            goalMove: "transfer", cardCash: "transfer", payCard: "pay", payCredit: "pay", payLombard: "pay", debtPay: "pay",
+            undo: "undo", undoCard: "undo", undoCredit: "undo", undoLombard: "undo", undoDebt: "undo", undoGoal: "undo", undoConvert: "undo" };
+        Object.keys(SND).forEach(k => {
+            const orig = FinanceAPI[k];
+            if (typeof orig !== "function") return;
+            FinanceAPI[k] = function () {
+                const r = orig.apply(this, arguments);
+                try { if (global.Sound) global.Sound.play(SND[k]); } catch (e) { /* звук не обязателен */ }
+                return r;
+            };
+        });
+    }
+
     global.FinanceAPI = FinanceAPI;
 })(window);
