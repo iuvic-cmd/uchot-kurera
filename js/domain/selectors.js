@@ -559,6 +559,15 @@
     const frac = dom / dim;
 
     const byM = expenseByMonth(), spent = byM[m] || {};
+    // траты месяца по подкатегориям: { категория: [{name, spent}] } (операции без подкатегории — «без подкатегории»)
+    const subsBy = {};
+    ops().filter(isExpense).forEach(o => {
+      if (!o.cat || o.date.slice(0, 7) !== m) return;
+      const t = subsBy[o.cat] = subsBy[o.cat] || {}, k = o.sub || "";
+      t[k] = UI.r2((t[k] || 0) + Math.abs(+o.amount || 0));
+    });
+    const subsOf = k => Object.keys(subsBy[k] || {}).map(n => ({ name: n || "без подкатегории", spent: subsBy[k][n] })).sort((a, b) => b.spent - a.spent);
+    const salP = salary(m).periods;
     const sal = expectedSalary(m, cfg);
     const factIncome = month(m).income;
     const otherIncome = cfg.extraMode === "fact" ? factIncome : cfg.extraMode === "manual" ? cfg.extra : cfg.extraMode === "none" ? 0 : Math.max(cfg.extra, factIncome);
@@ -572,9 +581,20 @@
       return { title: w.title, note: w.note, plan: w.plan, fact, left: Math.max(0, w.plan - fact) };
     });
     // регулярные траты: если у категории есть лимит — они уже внутри лимита, иначе считаем отдельно
-    const regs = (AppStorage.get("regulyarnye", []) || []).filter(r => r.tip === "Трата" && r.nazvanie).map(r => ({
-      title: "🔁 " + r.nazvanie, note: r.den ? r.den + "-го числа" : "", plan: Math.round(UI.num(r.summa)), kat: r.kat, inLimit: limits[r.kat] != null
-    }));
+    // Часть регулярного платежа, которую платит общий котёл: расходная задача котла в Плане этого месяца с тем же названием
+    // (первое слово названия платежа ≥4 букв). В бюджет идёт только ваша доля: платёж 580 − «Интернет» из котла 220 = 360.
+    const potTasks = [];
+    { const pl = (AppStorage.get("plans", {}) || {})[m]; ((pl && pl.sections) || []).forEach(sec => { if (isPotSection(sec) && !isIncomeSection(sec)) (sec.tasks || []).forEach(t => { if (t && !t.offPot) potTasks.push(t); }); }); }
+    const nrm = x => String(x || "").toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
+    const potShare = r => {
+      const w = nrm(String(r.nazvanie).trim().split(/\s+/)[0]);
+      if (w.length < 4) return 0;
+      return potTasks.filter(t => nrm(t.title).includes(w)).reduce((a, t) => a + Math.round(UI.num(t.plan)), 0);
+    };
+    const regs = (AppStorage.get("regulyarnye", []) || []).filter(r => r.tip === "Трата" && r.nazvanie).map(r => {
+      const full = Math.round(UI.num(r.summa)), share = Math.min(full, potShare(r));
+      return { title: "🔁 " + r.nazvanie, note: (r.den ? r.den + "-го числа" : "") + (share > 0 ? (r.den ? " · " : "") + "из котла " + share + " из " + full : ""), plan: full - share, kat: r.kat, inLimit: limits[r.kat] != null };
+    });
     // задачи из «Плана» (если включено в параметрах): к платежам добавляется остаток по незакрытым расходным задачам
     // (блоки доходов в план расходов не входят — так же считает planSummary); уже учтённые выше пропускаются
     const planItems = [], planSkipped = [];
@@ -605,10 +625,10 @@
       const proj = frac >= 0.15 && m === cur ? s / frac : null;
       let st = "g";
       if (s >= l) st = "r"; else if (p >= 0.8 || (proj != null && proj > l)) st = "o";
-      return { name: k, spent: s, limit: l, note: notes[k] || "", pct: Math.round(p * 100), proj, st, left: Math.max(0, l - s) };
+      return { name: k, subs: subsOf(k), spent: s, limit: l, note: notes[k] || "", pct: Math.round(p * 100), proj, st, left: Math.max(0, l - s) };
     }).sort((a, b) => b.pct - a.pct);
     const noLimit = Object.keys(spent).filter(k => limits[k] == null && !SYS_CATS.includes(k) && !fixedCats.has(k))
-      .map(k => ({ name: k, spent: spent[k] })).sort((a, b) => b.spent - a.spent);
+      .map(k => ({ name: k, subs: subsOf(k), spent: spent[k] })).sort((a, b) => b.spent - a.spent);
     const totalSpent = UI.r2(Object.keys(spent).reduce((a, k) => a + spent[k], 0));
     const varLeft = cats.reduce((a, c) => a + c.left, 0);
     // Дневной лимит. Обычно = остаток лимитов / дней. Если включён учёт задач Плана, он не может быть больше того,
@@ -630,7 +650,7 @@
         if (v >= 10) suggest[k] = v;
       });
     }
-    return { m, exists, copyFrom, cfg, limits, dim, dom, daysLeft, frac, sal, otherIncome, otherSrc, factIncome, income, fixed, regs, planItems, planSkipped, planSum, mand, mandPlan, mandFact, mandLeft, payLeft, fixedPlan, limitsSum, save: cfg.save, free,
+    return { m, salP, exists, copyFrom, cfg, limits, dim, dom, daysLeft, frac, sal, otherIncome, otherSrc, factIncome, income, fixed, regs, planItems, planSkipped, planSum, mand, mandPlan, mandFact, mandLeft, payLeft, fixedPlan, limitsSum, save: cfg.save, free,
       cats, noLimit, totalSpent, varLeft, perDay, perDayBase, dayCapped, availLeft, suggest, histN: hist.length, fixedCats: Array.from(fixedCats) };
   }
 
