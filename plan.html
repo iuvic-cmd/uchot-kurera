@@ -246,6 +246,24 @@
   </div>
 </div>
 
+<!-- Зачисление взноса в кошелёк котла -->
+<div id="potModal" class="modal">
+  <div class="modal-box">
+    <h3>Взнос в общий котёл</h3>
+    <div class="hint" id="potInfo"></div>
+    <label>Сумма (лей)</label>
+    <input id="potAmt" type="number" inputmode="decimal">
+    <label>Откуда деньги</label>
+    <select id="potFrom"></select>
+    <div class="err" id="potErr"></div>
+    <div class="row">
+      <button class="ok" onclick="potConfirm()">✅ Зачислить</button>
+      <button class="no" onclick="potMarkOnly()">Только отметить</button>
+      <button class="no" onclick="potCancel()">Отмена</button>
+    </div>
+  </div>
+</div>
+
 <!-- Модалка блока -->
 <div id="secModal" class="modal">
   <div class="modal-box">
@@ -641,10 +659,52 @@
 
   // Галочка: если факт вводится вручную и пуст — ставим факт = плану (с пометкой factAuto).
   // При снятии галочки такой факт сбрасывается.
+  // Взнос в котёл (задача в доходном блоке котла): при галочке предлагаем реально зачислить сумму в кошелёк котла из настроек Плана
+  let potPending = null;
+  function potWalletName() { const w = (AppStorage.get("plan_cfg", {}) || {}).potWallet, ws = State.getWallets() || {}; return w && w in ws ? w : ""; }
+  function isPotFill(t, sec) { return Calc.isPotSection(sec) && Calc.isIncomeSection(sec) && !isAuto(t); }
+  function potMarkDone(id, amount, opId) {
+    const f = findTask(id); if (!f) return;
+    const t = f.task; t.done = true;
+    if (amount != null) { t.fact = amount; delete t.factAuto; if (opId != null) t.potOp = opId; }
+    else if (!num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
+    persist(); render();
+  }
+  function potAsk(f) {
+    const t = f.task, w = potWalletName(), ws = State.getWallets() || {};
+    potPending = t.id;
+    $("potInfo").textContent = `«${t.title}» — зачислить в кошелёк «${w}», чтобы остаток котла в «Финансах» совпал с планом.`;
+    $("potAmt").value = num(t.plan) || "";
+    $("potFrom").innerHTML = `<option value="">💸 Пришли со стороны (приход)</option>` +
+      Object.keys(ws).filter(k => k !== w).map(k => `<option value="${esc(k)}">↔ Перевод из «${esc(k)}» (${fmt(ws[k])})</option>`).join("");
+    $("potErr").textContent = "";
+    $("potModal").classList.add("on");
+  }
+  function potClose() { $("potModal").classList.remove("on"); potPending = null; }
+  function potCancel() { potClose(); render(); }
+  function potMarkOnly() { const id = potPending; potClose(); potMarkDone(id); }
+  function potConfirm() {
+    const id = potPending, f = findTask(id); if (!f) return potClose();
+    const amount = UI.r2(num($("potAmt").value)), from = $("potFrom").value, to = potWalletName();
+    if (!(amount > 0)) { $("potErr").textContent = "Введите сумму больше нуля"; return; }
+    try {
+      const opId = from
+        ? FinanceAPI.transfer({ fromWallet: from, toWallet: to, amount, note: f.task.title })
+        : FinanceAPI.receive({ wallet: to, amount, category: "Перевод для комунальных", addCategory: true, note: f.task.title });
+      potClose(); potMarkDone(id, amount, opId);
+    } catch (e) { $("potErr").textContent = e.message || String(e); }
+  }
   function toggleDone(id, val) {
     const f = findTask(id);
     if (!f) return;
     const t = f.task;
+    if (val && !t.done && potWalletName() && isPotFill(t, f.sec) && !t.potOp) { potAsk(f); return; }
+    if (!val && t.potOp) {
+      if (FinanceAPI.exists(t.potOp)) {
+        if (confirm("Снять отметку и отменить зачисление в кошелёк котла?")) { try { FinanceAPI.undo(t.potOp); } catch (e) { alert(e.message || String(e)); render(); return; } t.fact = 0; }
+      }
+      delete t.potOp;
+    }
     t.done = val;
     if (!isAuto(t)) {
       if (val && !num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
@@ -1086,7 +1146,7 @@
   }
 
   // Закрытие модалок по клику вне
-  ["taskModal", "secModal", "bulkModal", "setModal", "monthsModal", "createModal"].forEach(id =>
+  ["taskModal", "potModal", "secModal", "bulkModal", "setModal", "monthsModal", "createModal"].forEach(id =>
     $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
 
   // Обновлять факт при возврате на страницу (данные могли измениться в «Финансах»)
