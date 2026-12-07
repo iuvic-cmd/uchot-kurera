@@ -206,6 +206,13 @@
     <label>Для какого месяца бюджета</label>
     <div style="display:flex;gap:8px;align-items:center"><input type="month" id="tBm" style="flex:1;min-width:0"><button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="$('tBm').value=''">Как у плана</button></div>
     <div class="hint">Нужно, если платёж в одном месяце, а в бюджет идёт другого (например, газ за ноябрь, оплата в декабре).</div>
+    <label>В бюджете (платежи месяца)</label>
+    <select id="tBud">
+      <option value="">По правилам (само решит, дублирует ли)</option>
+      <option value="on">Всегда учитывать в платежах</option>
+      <option value="off">Не учитывать в бюджете</option>
+    </select>
+    <div class="hint">Если платёж не виден в «Бюджете» — проверьте здесь: «Не учитывать» прячет его оттуда.</div>
     <label>Чьи деньги</label>
     <select id="tFrom" onchange="fromChanged()">
       <option value="mine">Мои деньги</option>
@@ -810,6 +817,7 @@
     $("tFact").value = f ? (f.task.fact || "") : "";
     $("tOff").checked = !!(f && f.task.offPot);
     fillBudgetMonths(f && f.task.bm);
+    $("tBud").value = f && (f.task.bud === "on" || f.task.bud === "off") ? f.task.bud : "";
     // Автозадачи «Финансов»/«Скутера» создаются сами: правится только сумма, месяц бюджета и блок
     const lock = !!(f && (f.task.fin || f.task.sc));
     ["tTitle", "tNote", "tSrc", "tCat", "tOff"].forEach(x => $(x).disabled = lock);
@@ -921,7 +929,7 @@
       data = { title, src, note: $("tNote").value.trim(), plan,
         fact: src !== "manual" ? 0 : $("tFact").disabled ? num(f && f.task.fact) : Math.max(0, Math.round(num($("tFact").value))) };
     }
-    const off = lock ? !!f.task.offPot : $("tOff").checked, bm = $("tBm").value;
+    const off = lock ? !!f.task.offPot : $("tOff").checked, bm = $("tBm").value, bud = $("tBud").value;
     let sec = P.sections.find(s => s.key === $("tSection").value);
     if (!sec && $("tSection").value === "__pot") { sec = { key: "s_pot_" + Date.now(), title: "🏠 Оплата из общего котла", income: false, pot: true, tasks: [] }; P.sections.push(sec); }
 
@@ -933,11 +941,13 @@
       if (saved) {
         if (off) saved.task.offPot = true; else delete saved.task.offPot;
         if (bm && bm !== P.ym) saved.task.bm = bm; else delete saved.task.bm;
+        if (bud === "on" || bud === "off") saved.task.bud = bud; else delete saved.task.bud;
       }
     } else {
       const nt = { id: newId(), done: false, ...data };
       if (off) nt.offPot = true;
       if (bm && bm !== P.ym) nt.bm = bm;
+      if (bud === "on" || bud === "off") nt.bud = bud;
       sec.tasks.push(nt);
     }
     persist(); closeTaskModal(); render();
