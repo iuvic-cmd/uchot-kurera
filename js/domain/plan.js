@@ -31,7 +31,8 @@
     const isDone = (t, ym, OPS) => !!(t.done || (isAuto(t, ym, OPS) && num(t.plan) > 0 && factOf(t, ym, OPS) >= num(t.plan)));
 
     // ---- Итоги плана: расходы (без блоков доходов), доходы, остаток, котёл и «мои» ----
-    function totals(P, OPS) {
+    function totals(P, OPS, ext) {
+        const cin = { mine: num(ext && ext.mine), pot: num(ext && ext.pot) };
         const ym = P.ym, sum = (arr, fn) => arr.reduce((a, t) => a + fn(t), 0), planOf = t => num(t.plan);
         // Факт для итогов: закрытая задача без факта (галочка, операции в журнале нет) считается оплаченной на сумму плана —
         // так же, как показывает строка («✓ 220»: факт или, если его нет, план).
@@ -43,18 +44,38 @@
             const auto = isAuto(t, ym, OPS), pp = num(t.plan), ff = f(t);
             return a + ((t.done || (auto && pp > 0 && ff >= pp)) ? 0 : Math.max(0, pp - ff));
         }, 0);
-        const hasInc = P.sections.some(isIncSec) || inc.length > 0, incPlan = sum(inc, planOf), incFact = sum(inc, f);
+        const hasInc = P.sections.some(isIncSec) || inc.length > 0 || cin.mine !== 0, incPlan = sum(inc, planOf) + cin.mine + cin.pot, incFact = sum(inc, f) + cin.mine + cin.pot;
         const offPlan = sum(all.filter(t => t.offPot), planOf);
         const cash = arr => arr.filter(t => !t.offPot);
         const grp = (isInc, isPot) => rows.filter(r => r.inc === isInc && !!Calc.isPotSection(r.s) === isPot).map(r => r.t);
         return {
             plan, fact, diff: fact - plan, left, hasInc, incPlan, incFact, offPlan, balance: incPlan - (plan - offPlan),
-            hasPotSection: P.sections.some(s => Calc.isPotSection(s)),
+            hasPotSection: P.sections.some(s => Calc.isPotSection(s)) || cin.pot !== 0, carryIn: cin,
             // «Потрачено» и «из»: платежи с кредитки (offPot) — не из ваших денег, в остаток котла и «моих» не входят
-            pot: { in: sum(grp(true, true), f), out: sum(cash(grp(false, true)), f), outPlan: sum(cash(grp(false, true)), planOf) },
-            mine: { in: sum(grp(true, false), f), out: sum(cash(grp(false, false)), f), outPlan: sum(cash(grp(false, false)), planOf) },
+            pot: { in: sum(grp(true, true), f) + cin.pot, out: sum(cash(grp(false, true)), f), outPlan: sum(cash(grp(false, true)), planOf) },
+            mine: { in: sum(grp(true, false), f) + cin.mine, out: sum(cash(grp(false, false)), f), outPlan: sum(cash(grp(false, false)), planOf) },
             sections: Object.fromEntries(P.sections.map(s => [s.key, { plan: sum(s.tasks, planOf), fact: sum(s.tasks, f) }]))
         };
+    }
+
+
+    // ---- Остаток прошлого месяца ----
+    // Остаток = «мои: получено − потрачено» и «котёл: внесено − потрачено» (по факту) предыдущего месяца.
+    // Цепочка: если у предыдущего месяца тоже включён перенос, его остаток уже включает остаток ещё более раннего.
+    // Если в предыдущем месяце нет ни доходов, ни котла — переносить нечего (нули, from = null).
+    const r2c = x => Math.round(x * 100) / 100;
+    function carryPreview(plans, ym, OPS, depth) {
+        const zero = { mine: 0, pot: 0, from: null };
+        const pv = addMonth(ym, -1), Q = (plans || {})[pv];
+        if (!Q || (depth || 0) > 24) return zero;
+        const T = totals(Q, OPS, carryIn(plans, pv, OPS, (depth || 0) + 1));
+        if (!T.hasInc && !T.hasPotSection) return zero;
+        return { mine: T.hasInc ? r2c(T.mine.in - T.mine.out) : 0, pot: T.hasPotSection ? r2c(T.pot.in - T.pot.out) : 0, from: pv };
+    }
+    // Включённый перенос: нули, если у месяца переключатель выключен
+    function carryIn(plans, ym, OPS, depth) {
+        const P = (plans || {})[ym];
+        return P && P.carry ? carryPreview(plans, ym, OPS, depth) : { mine: 0, pot: 0, from: null };
     }
 
     // Кратко по плану (для списка месяцев): n задач, d сделано, p/f — расходы (без доходов)
@@ -179,7 +200,7 @@
     function carryOver(prev, ym, withTasks, OPS, newId) {
         return {
             month: monthLabel(ym), ym,
-            goal: prev.goal || "", checkpoint: prev.checkpoint || "",
+            goal: prev.goal || "", checkpoint: prev.checkpoint || "", carry: !!prev.carry,
             sections: prev.sections.map(sec => {
                 const ns = { key: sec.key, title: sec.title, tasks: withTasks === false ? [] : sec.tasks.map(t => carryTask(t, prev, OPS, newId)).filter(Boolean) };
                 if (sec.income !== undefined) ns.income = sec.income;
@@ -189,6 +210,6 @@
         };
     }
 
-    global.Plan = { MONTHS, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats,
+    global.Plan = { MONTHS, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn,
         potWalletInfo, detectSrc, smartSrc, parseLine, parseTaskText, parseChecklist, carryTask, carryOver };
 })(typeof window !== "undefined" ? window : globalThis);
