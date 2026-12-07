@@ -706,6 +706,7 @@
       const opId = from
         ? FinanceAPI.transfer({ fromWallet: from, toWallet: to, amount, note: f.task.title })
         : FinanceAPI.receive({ wallet: to, amount, category: "Перевод для комунальных", addCategory: true, note: f.task.title });
+      if (global_snd()) Sound.play("win");
       potClose(); potMarkDone(id, amount, opId);
     } catch (e) { $("potErr").textContent = e.message || String(e); }
   }
@@ -723,7 +724,7 @@
       delete t.potOp;
     }
     t.done = val;
-    if (val && global_snd()) Sound.play("ok");
+    if (global_snd()) Sound.play(val ? "done" : "undo");
     if (!isAuto(t)) {
       if (val && !num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
       else if (!val && t.factAuto) { t.fact = 0; delete t.factAuto; }
@@ -1055,6 +1056,7 @@
   }
   // Шаг строго на соседний календарный месяц; если его нет — вперёд предлагаем создать
   function shiftMonth(dir) {
+    if (global_snd()) Sound.play("flip");
     const target = addMonth(viewYm, dir);
     if (plans[target]) { viewYm = target; render(); window.scrollTo(0, 0); return; }
     if (dir > 0) { askCreate(target); return; }

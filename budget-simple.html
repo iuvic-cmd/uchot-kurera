@@ -143,8 +143,8 @@ function checkDups() {
 }
 function includeTask(id, pm) { try { FinanceAPI.planTaskBudget(pm, id, "on"); } catch (e) { return Notify.error(e.message || String(e)); } render(); }
 function fixDup(id, pm) { try { FinanceAPI.planTaskBudget(pm, id, "off"); } catch (e) { return Notify.error(e.message || String(e)); } render(); checkDups(); }
-$("prev").onclick = () => { ym = UI.date.shift(ym, -1); render(); };
-$("next").onclick = () => { ym = UI.date.shift(ym, 1); render(); };
+$("prev").onclick = () => { Sound.play("flip"); ym = UI.date.shift(ym, -1); render(); };
+$("next").onclick = () => { Sound.play("flip"); ym = UI.date.shift(ym, 1); render(); };
 render();
 </script>
 </body>

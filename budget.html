@@ -354,8 +354,8 @@ function openCfg() {
   ], v => FinanceAPI.budgetConfigSet({ salMode: modeKey(SAL_MODES, v.salMode), salary: v.salary, extraMode: modeKey(EXTRA_MODES, v.extraMode), extra: v.extra, extraNote: v.extraNote, save: v.save, planTasks: v.planTasks }, ym));
 }
 
-$("prev").onclick = () => { ym = shiftYm(ym, -1); render(); };
-$("next").onclick = () => { ym = shiftYm(ym, 1); render(); };
+$("prev").onclick = () => { Sound.play("flip"); ym = shiftYm(ym, -1); render(); };
+$("next").onclick = () => { Sound.play("flip"); ym = shiftYm(ym, 1); render(); };
 window.addEventListener("pageshow", render);
 window.addEventListener("storage", render);
 render();

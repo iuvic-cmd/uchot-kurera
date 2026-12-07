@@ -191,7 +191,7 @@
   }
   function refreshSnd() { const on = Sound.isOn() ? "1" : "0"; document.querySelectorAll("#sndSeg button").forEach(b => b.classList.toggle("on", b.dataset.snd === on)); }
   function setSnd(v) { Sound.set(v); refreshSnd(); }
-  refreshSnd();
+  refreshSnd(); window.addEventListener("snd-change", refreshSnd);
   function setTheme(mode) { Theme.set(mode); refreshThemeButtons(); }
   refreshThemeButtons();
 
