@@ -11,14 +11,17 @@
     let actx = null, loading = false;
     const bufs = {};
     const enabled = () => { try { return localStorage.getItem(SKEY) !== "0"; } catch (e) { return true; } };
-    function ctx() {
+    // Контекст создаётся сразу при открытии страницы (в «спящем» виде), и звуки загружаются заранее —
+    // иначе самое первое нажатие на каждой странице проходило бы без звука. «Просыпается» он на нажатии.
+    function ctx(wake = true) {
         try {
             if (!actx) { const C = global.AudioContext || global.webkitAudioContext; if (!C) return null; actx = new C(); }
-            if (actx.state === "suspended") actx.resume();
+            if (wake && actx.state === "suspended") actx.resume();
             if (!loading) { loading = true; load(); }
             return actx;
         } catch (e) { return null; }
     }
+    ctx(false);
     function load() {
         Object.keys(FILES).forEach(k => {
             fetch(FILES[k][0]).then(r => r.arrayBuffer())
@@ -44,6 +47,12 @@
         ev.preventDefault();
         play("tap");
         setTimeout(() => { location.href = href; }, 160);
+    }, true);
+    // Общий лёгкий «тик» на нажатия кнопок и плиток по всему приложению (отдельные звуки — у галочек, сохранения, ошибок)
+    document.addEventListener("click", ev => {
+        const el = ev.target && ev.target.closest ? ev.target.closest("button, .btn, .tile, .row.tap, summary, .linkbtn") : null;
+        if (!el || el.id === "sndMute" || el.closest(".tabbar") || !enabled()) return;
+        play("tap");
     }, true);
     // Кнопка «выключить звук» на каждой странице (маленькая, слева над нижним меню)
     function muteBtn() {
