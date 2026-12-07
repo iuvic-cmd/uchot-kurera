@@ -255,6 +255,9 @@
     <label>Что в блоке</label>
     <select id="secType"><option value="out">💸 Расходы</option><option value="inc">💵 Доходы</option></select>
     <label class="chk"><input type="checkbox" id="secPot"> Общий котёл (отдельный итог)</label>
+    <label class="chk"><input type="checkbox" id="secRec"> 🔁 Повторять задачи блока каждый месяц</label>
+    <div class="hint">Новый месяц получит все задачи блока заново (не оплачены, факт 0). Лишнюю задачу удалите в нужном месяце — дальше она подтягиваться не будет.</div>
+    <button class="linkbtn" id="secPull" style="display:none" onclick="pullRecurring()">↻ Добавить недостающие из прошлого месяца</button>
     <div class="err" id="secErr"></div>
     <div class="row">
       <button class="ok" onclick="saveSection()">💾 Сохранить</button>
@@ -467,6 +470,7 @@
     OPS = planOps();
     if (!plans[viewYm]) viewYm = curYm();
     P = plans[viewYm];
+    autoRecurring();
     const cur = curYm();
     $("mName").textContent = monthLabel(viewYm);
     $("mSub").textContent = viewYm === cur ? "текущий месяц" : viewYm < cur ? "📚 история" : "🔮 впереди";
@@ -496,6 +500,24 @@
       `<div class="hint">Входит в «получено» и в остатки «мои» и «котёл». Выключить можно переключателем вверху.</div></div>`;
   }
 
+  // Повторяющиеся блоки: подтянуть недостающие задачи из прошлого месяца (вручную из окна блока)
+  function pullRecurring() {
+    const Q = plans[addMonth(P.ym, -1)];
+    const n = Q ? Plan.applyRecurring(Q, P, newId) : 0;
+    P.recSynced = true;
+    persist(); closeSectionModal(); render();
+    Notify.show(n ? `🔁 Добавлено задач: ${n}` : "Недостающих задач нет");
+  }
+  // Один раз при первом открытии месяца: если в прошлом месяце есть повторяющиеся блоки, а здесь они ещё не подтянуты
+  function autoRecurring() {
+    if (P.recSynced) return;
+    const Q = plans[addMonth(P.ym, -1)];
+    if (!Q || !Q.sections.some(s => s.rec)) return;
+    Plan.applyRecurring(Q, P, newId);
+    P.recSynced = true;
+    persist();
+  }
+
   function sectionHtml(sec) {
     const inc = isIncSec(sec);
     const rows = sec.tasks.map(t => ({ t, closed: isClosed(t), inc: Plan.isIncTask(t, sec) }));
@@ -506,7 +528,7 @@
     const body = shown.map(r => taskHtml(r.t, r.inc, r.closed)).join("") ||
       `<div class="empty">${sec.tasks.length ? "Всё закрыто ✅" : "Задач пока нет"}</div>`;
     return `<div class="section" data-key="${esc(sec.key)}">
-      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${Calc.isPotSection(sec) ? `<span class="tg">котёл</span>` : ""}</span><small>${right}</small></h2>
+      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${Calc.isPotSection(sec) ? `<span class="tg">котёл</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
       ${body}
       <button class="addhere" onclick="openTaskModal(null, skey(this))">➕ Задача</button>
     </div>`;
@@ -640,6 +662,8 @@
     $("secName").value = sec ? sec.title : "";
     $("secType").value = sec && sec.income ? "inc" : "out";
     $("secPot").checked = !!(sec && Calc.isPotSection(sec));
+    $("secRec").checked = !!(sec && sec.rec);
+    $("secPull").style.display = sec && sec.rec && plans[addMonth(P.ym, -1)] ? "" : "none";
     $("secDel").style.display = sec && P.sections.length > 1 ? "" : "none";
     $("secErr").textContent = "";
     $("secModal").classList.add("on");
@@ -654,6 +678,7 @@
     sec.title = title;
     sec.income = $("secType").value === "inc";   // false задан явно: блок «Зарплата сотрудникам» не превратится в доходы по названию
     sec.pot = $("secPot").checked;
+    if ($("secRec").checked) sec.rec = true; else delete sec.rec;
     persist(); closeSectionModal(); render();
   }
   function deleteSection() {
