@@ -185,6 +185,34 @@
         return { sections, loose };
     }
 
+
+    // ---- Повторяющиеся блоки (sec.rec): задачи подтягиваются в каждый новый месяц заново (факт 0, не закрыты) ----
+    // Автозадачи из «Финансов»/«Скутера» (fin, sc) не копируются: они создаются сами. rid связывает копию с исходной задачей.
+    const recable = t => !t.fin && !t.sc;
+    const ridOf = t => t.rid || t.id;
+    function recCopy(t, newId) {
+        const nt = { id: newId(), rid: ridOf(t), title: t.title, note: t.note || "", plan: num(t.plan), fact: 0, done: false, src: t.src || "manual" };
+        if (t.offPot) nt.offPot = true;
+        return nt;
+    }
+    // Добавляет в план P недостающие повторяющиеся задачи из prev; возвращает, сколько добавлено
+    function applyRecurring(prev, P, newId) {
+        let n = 0;
+        (prev.sections || []).filter(s => s.rec).forEach(qs => {
+            let ps = P.sections.find(x => x.key === qs.key) || P.sections.find(x => x.title === qs.title);
+            if (!ps) {
+                ps = { key: qs.key, title: qs.title, tasks: [] };
+                if (qs.income !== undefined) ps.income = qs.income;
+                if (qs.pot !== undefined) ps.pot = qs.pot;
+                P.sections.push(ps);
+            }
+            ps.rec = true;
+            const have = new Set(ps.tasks.map(ridOf));
+            qs.tasks.filter(recable).forEach(t => { if (!have.has(ridOf(t))) { ps.tasks.push(recCopy(t, newId)); have.add(ridOf(t)); n++; } });
+        });
+        return n;
+    }
+
     // ---- Перенос невыполненного на новый месяц ----
     // Побочный эффект: у переносимой задачи прошлого месяца ставится пометка carried. newId — генератор id.
     function carryTask(t, prev, OPS, newId) {
@@ -200,9 +228,13 @@
     function carryOver(prev, ym, withTasks, OPS, newId) {
         return {
             month: monthLabel(ym), ym,
-            goal: prev.goal || "", checkpoint: prev.checkpoint || "", carry: !!prev.carry,
+            goal: prev.goal || "", checkpoint: prev.checkpoint || "", carry: !!prev.carry, recSynced: prev.sections.some(s => s.rec),
             sections: prev.sections.map(sec => {
-                const ns = { key: sec.key, title: sec.title, tasks: withTasks === false ? [] : sec.tasks.map(t => carryTask(t, prev, OPS, newId)).filter(Boolean) };
+                // повторяющийся блок: все задачи заново; иначе — только невыполненное
+                const tasks = sec.rec ? sec.tasks.filter(recable).map(t => recCopy(t, newId))
+                    : withTasks === false ? [] : sec.tasks.map(t => carryTask(t, prev, OPS, newId)).filter(Boolean);
+                const ns = { key: sec.key, title: sec.title, tasks };
+                if (sec.rec) ns.rec = true;
                 if (sec.income !== undefined) ns.income = sec.income;
                 if (sec.pot !== undefined) ns.pot = sec.pot;
                 return ns;
@@ -210,6 +242,6 @@
         };
     }
 
-    global.Plan = { MONTHS, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn,
+    global.Plan = { MONTHS, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn, applyRecurring,
         potWalletInfo, detectSrc, smartSrc, parseLine, parseTaskText, parseChecklist, carryTask, carryOver };
 })(typeof window !== "undefined" ? window : globalThis);
