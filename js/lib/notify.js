@@ -4,42 +4,36 @@
 (function (global) {
 
     // ---------- Звуки ----------
+    // Файлы лежат в папке sounds/ (кэшируются сервис-воркером). Играем через Web Audio: мгновенно и без задержки.
     const SKEY = "snd_on";
-    let actx = null;
+    const FILES = { tap: ["sounds/tap.mp3", 0.6], ok: ["sounds/ok.mp3", 0.8], done: ["sounds/done.mp3", 0.8], win: ["sounds/win.mp3", 0.6],
+        undo: ["sounds/undo.mp3", 0.6], err: ["sounds/err.mp3", 0.6], flip: ["sounds/flip.mp3", 1] };
+    let actx = null, loading = false;
+    const bufs = {};
     const enabled = () => { try { return localStorage.getItem(SKEY) !== "0"; } catch (e) { return true; } };
     function ctx() {
         try {
             if (!actx) { const C = global.AudioContext || global.webkitAudioContext; if (!C) return null; actx = new C(); }
             if (actx.state === "suspended") actx.resume();
+            if (!loading) { loading = true; load(); }
             return actx;
         } catch (e) { return null; }
     }
-    // Один «голосовой» звук: пила через полосовой фильтр (форманта) с плавным изменением высоты
-    function voice(c, t, f0, f1, dur, vol, formant) {
-        const o = c.createOscillator(), fl = c.createBiquadFilter(), g = c.createGain();
-        o.type = "sawtooth"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-        fl.type = "bandpass"; fl.frequency.value = formant; fl.Q.value = 3;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(fl); fl.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    function load() {
+        Object.keys(FILES).forEach(k => {
+            fetch(FILES[k][0]).then(r => r.arrayBuffer())
+                .then(ab => new Promise((ok, no) => actx.decodeAudioData(ab, ok, no)))
+                .then(b => { bufs[k] = b; }).catch(() => { /* звук не обязателен */ });
+        });
     }
-    function bell(c, t, f, dur, vol) {
-        const o = c.createOscillator(), g = c.createGain();
-        o.type = "sine"; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
-    }
-    const SOUNDS = {
-        // «а-ох!» — как сообщение в ICQ: два коротких тона вниз
-        uhoh(c, t) { voice(c, t, 520, 600, 0.09, 0.22, 900); voice(c, t + 0.1, 400, 300, 0.12, 0.22, 600); },
-        // «цветочек» — контакт появился: три нотки вверх
-        ok(c, t) { bell(c, t, 784, 0.16, 0.2); bell(c, t + 0.07, 988, 0.16, 0.2); bell(c, t + 0.14, 1319, 0.28, 0.2); },
-        // ошибка — два низких тона
-        err(c, t) { voice(c, t, 220, 200, 0.12, 0.2, 500); voice(c, t + 0.13, 180, 150, 0.16, 0.2, 400); }
-    };
     function play(name) {
-        if (!enabled() || !SOUNDS[name]) return;
-        const c = ctx(); if (!c) return;
-        try { SOUNDS[name](c, c.currentTime + 0.01); } catch (e) { /* звук не обязателен */ }
+        if (!enabled() || !FILES[name]) return;
+        const c = ctx(); if (!c || !bufs[name]) return;
+        try {
+            const src = c.createBufferSource(), g = c.createGain();
+            src.buffer = bufs[name]; g.gain.value = FILES[name][1];
+            src.connect(g); g.connect(c.destination); src.start(0);
+        } catch (e) { /* звук не обязателен */ }
     }
     // Нижнее меню: звук при переходе. Страница перезагружается, поэтому переход чуть откладываем, чтобы звук успел прозвучать.
     document.addEventListener("click", ev => {
@@ -48,9 +42,22 @@
         const href = a.getAttribute("href");
         if (a.classList.contains("active") || !ctx()) return;
         ev.preventDefault();
-        play("uhoh");
-        setTimeout(() => { location.href = href; }, 230);
+        play("tap");
+        setTimeout(() => { location.href = href; }, 160);
     }, true);
+    // Кнопка «выключить звук» на каждой странице (маленькая, слева над нижним меню)
+    function muteBtn() {
+        if (document.getElementById("sndMute") || !document.body) return;
+        const b = document.createElement("button");
+        b.id = "sndMute"; b.type = "button"; b.setAttribute("aria-label", "Включить или выключить звуки");
+        b.style.cssText = "position:fixed;left:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:40;width:34px;height:34px;border-radius:50%;border:1px solid var(--border,#ccc);background:var(--card,#fff);color:inherit;font-size:16px;line-height:1;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18);-webkit-tap-highlight-color:transparent";
+        const paint = () => { const on = enabled(); b.textContent = on ? "🔔" : "🔕"; b.style.opacity = on ? ".7" : ".5"; };
+        b.onclick = () => { Sound.set(!enabled()); };
+        global.addEventListener("snd-change", paint);
+        paint(); document.body.appendChild(b);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", muteBtn); else muteBtn();
+
     function show(message, isError = false) {
         play(isError ? "err" : "ok");
         // Удаляем предыдущее, если висит
@@ -80,6 +87,10 @@
     global.Sound = {
         play,
         isOn: enabled,
-        set(v) { try { localStorage.setItem(SKEY, v ? "1" : "0"); } catch (e) { /* ничего */ } if (v) play("ok"); }
+        set(v) {
+            try { localStorage.setItem(SKEY, v ? "1" : "0"); } catch (e) { /* ничего */ }
+            try { global.dispatchEvent(new Event("snd-change")); } catch (e) { /* ничего */ }
+            if (v) play("ok");
+        }
     };
 })(window);
