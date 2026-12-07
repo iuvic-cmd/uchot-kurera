@@ -7,49 +7,65 @@
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/components.css">
 <style>
-.container{max-width:560px}
-h1{font-size:30px;margin:4px 0 8px}
-h2{font-size:15px;margin:4px 0 10px;color:var(--text-dim);font-weight:600}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.container{max-width:560px;padding-bottom:110px}
 .mut{color:var(--text-dim);font-size:13px}
 .g{color:var(--green)}.r{color:var(--red)}.o{color:var(--orange)}
-.monthbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.monthbar button{width:44px;height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);font-size:18px;cursor:pointer}
-.monthbar .ttl{flex:1;text-align:center;font-weight:700;font-size:17px}
-.big{font-size:34px;font-weight:800;margin:2px 0}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
-.row.tap{cursor:pointer}
-.seg{display:flex;gap:6px;margin:4px 0 10px}.seg button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:14px}.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.card>.row:first-of-type,.card>h2+.row{border-top:0}
-.row b{white-space:nowrap}
-.bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:6px 0 2px;position:relative}
-.bar i{display:block;height:100%;background:var(--green)}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(env(safe-area-inset-top,0px)) 16px 8px}
+.monthbar{display:flex;align-items:center;gap:8px}
+.monthbar button{width:40px;height:40px;border:0;border-radius:50%;background:var(--panel);color:var(--text);font-size:20px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.monthbar .ttl{flex:1;text-align:center;font-weight:800;font-size:19px;text-transform:capitalize}
+.card{background:var(--panel);border-radius:20px;padding:16px;margin:12px 0}
+.card h2{font-size:13px;margin:0 0 10px;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.hero{display:flex;align-items:center;gap:14px}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.15}
+.ring .c b{font-size:22px;font-weight:800}
+.ring .c span{font-size:11px;color:var(--text-dim);max-width:80px}
+.kpis{flex:1;display:grid;gap:8px}
+.kpi{display:flex;align-items:center;gap:8px;font-size:13px}
+.kpi i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.kpi span{flex:1;color:var(--text-dim)}.kpi b{font-weight:700}
+.sum2{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}.sum2 div{display:flex;justify-content:space-between;font-size:14px}.sum2 span{color:var(--text-dim)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--subtle-bg);border-radius:14px;padding:12px}
+.tile .big{font-size:26px;font-weight:800;margin:2px 0}
+.tile.warn{background:var(--red-bg)}
+.big{font-size:30px;font-weight:800}
+.bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:8px 0 4px;position:relative}
+.bar i{display:block;height:100%;background:var(--green);border-radius:4px}
 .bar i.y{background:var(--orange)}.bar i.rd{background:var(--red)}
-.bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.55}
-.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--border);margin:8px 0 6px}
-.stack i{display:block;height:100%}
-.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-dim)}
-.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
-.two{display:flex;gap:10px}.two>div{flex:1}
-.btn{margin-bottom:8px}
+.bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--text);opacity:.6}
+.lim{padding:12px 0;border-top:1px solid var(--border);cursor:pointer}
+.lim:first-of-type{border-top:0;padding-top:0}
+.lim .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--border)}
+.row:first-of-type{border-top:0;padding-top:0}
+.row.tap{cursor:pointer}
+.row b{white-space:nowrap}
+.sum{display:flex;justify-content:space-between;border-top:2px solid var(--border);padding-top:10px;margin-top:4px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--border);background:var(--subtle-bg);color:var(--text);border-radius:18px;padding:7px 12px;font-size:13px;cursor:pointer}
+.chip b{margin-left:6px}
+.seg{display:flex;gap:6px;margin:8px 0}.seg button{flex:1;padding:10px 6px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:14px}.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tip{padding:10px 12px;margin-bottom:8px;border-radius:12px;background:var(--help-bg);font-size:14px;line-height:1.4}
+.tip:last-child{margin-bottom:0}
 .btn-line{background:var(--panel);color:var(--text);border:1px solid var(--border)}
-.tip{padding:8px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.4}
-.card>.tip:first-of-type,.card>h2+.tip{border-top:0}
 .fld label{display:block;font-size:13px;color:var(--text-dim);margin:8px 0 3px;text-align:left}
 .fld .form-control{margin:0}
 .dialog-box{text-align:left;max-height:88vh;overflow:auto}
 .dialog-box h3{margin-bottom:8px}
 .pill{font-size:11px;padding:2px 7px;border-radius:9px;border:1px solid var(--border);color:var(--text-dim);margin-left:4px}
-.container{padding-bottom:100px}
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>💰 Бюджет</h1>
-  <div class="monthbar">
-    <button id="prev" aria-label="Предыдущий месяц">‹</button>
-    <div class="ttl" id="ttl"></div>
-    <button id="next" aria-label="Следующий месяц">›</button>
+  <div class="top">
+    <div class="monthbar">
+      <button id="prev" aria-label="Предыдущий месяц">‹</button>
+      <div class="ttl" id="ttl"></div>
+      <button id="next" aria-label="Следующий месяц">›</button>
+    </div>
   </div>
   <div id="app"></div>
 </div>
@@ -83,9 +99,9 @@ h2{font-size:15px;margin:4px 0 10px;color:var(--text-dim);font-weight:600}
 try { Theme.init(); } catch (e) {}
 
 /* ============================================================
-   Бюджет месяца — только отображение. Расчёты: Calc.budget (selectors.js),
-   запись: FinanceAPI.limitSet / limitRemove / budgetConfigSet (finance-api.js).
-   Бюджет хранится ПО МЕСЯЦАМ (ключ budgets_m: лимиты + параметры). Нет записи за месяц = «бюджет не создан».
+   Бюджет месяца (вкладки: Обзор / Лимиты / Платежи / Доходы) — только отображение.
+   Расчёты: Calc.budget (selectors.js), запись: FinanceAPI.limitSet / limitRemove / budgetConfigSet.
+   Бюджет хранится ПО МЕСЯЦАМ (budgets_m). Нет записи за месяц = «бюджет не создан».
    ============================================================ */
 const esc = UI.esc, fmt = UI.fmt, r2 = UI.r2, num = UI.num;
 const $ = id => document.getElementById(id);
@@ -94,7 +110,8 @@ const curYm = () => UI.date.month();
 let ym = curYm();
 const shiftYm = (m, n) => UI.date.shift(m, n);
 const ymTitle = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
-const compute = m => Calc.budget(m); // все расчёты — в selectors.js (Calc.budget)
+const compute = m => Calc.budget(m);
+const q = s => JSON.stringify(s).replace(/"/g, "&quot;");
 
 function tips(B) {
   const t = [];
@@ -117,13 +134,92 @@ function bar(pct, st, mark) {
   const cls = st === "r" ? "rd" : st === "o" ? "y" : "";
   return `<div class="bar"><i class="${cls}" style="width:${w}%"></i>${mark != null ? `<u style="left:${Math.min(100, mark)}%"></u>` : ""}</div>`;
 }
+function ring(parts, total, centerTop, centerSub) {
+  const R = 54, C = 2 * Math.PI * R; let off = 0;
+  const arcs = parts.filter(p => p.v > 0).map(p => {
+    const len = p.v / total * C, a = `<circle cx="66" cy="66" r="${R}" fill="none" stroke="${p.c}" stroke-width="14" stroke-dasharray="${Math.max(0, len - 1.5)} ${C}" stroke-dashoffset="${-off}"/>`;
+    off += len; return a;
+  }).join("");
+  return `<div class="ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${R}" fill="none" stroke="var(--border)" stroke-width="14"/>${arcs}</svg><div class="c"><b>${centerTop}</b><span>${centerSub}</span></div></div>`;
+}
+
+function viewHero(B, isCur) {
+  const R = Calc.reserve(ym);
+  const main = isCur && B.daysLeft > 0 && B.cats.length
+    ? `<div class="mut">Можно тратить в день</div><div class="big">${fmt(Math.floor(B.perDay))} <span class="mut">лей</span></div><div class="mut">осталось ${B.daysLeft} дн. · в лимитах ${fmt(Math.round(B.varLeft))}</div>`
+    : `<div class="mut">${B.free < 0 ? "Перебор" : "Не распределено"}</div><div class="big ${B.free < 0 ? "r" : "g"}">${fmt(Math.abs(B.free))} <span class="mut">лей</span></div>`;
+  return `<div class="card">${main}
+    ${B.dayCapped ? `<div class="mut r" style="margin-top:6px">Ограничено платежами и откладыванием</div>` : ""}
+    <div class="sum2">
+      <div><span>Доход</span><b>${fmt(B.income)}</b></div>
+      <div><span>Платежи</span><b>${fmt(B.fixedPlan)}</b></div>
+      <div><span>Лимиты</span><b>${fmt(B.limitsSum)}</b></div>
+      <div><span>Откладываю</span><b>${fmt(B.save)}</b></div>
+    </div>
+    ${B.save > 0 ? `<div class="mut" style="margin-top:8px">Отложено: ${fmt(R.in)} из ${fmt(B.save)}</div>` : ""}
+  </div>`;
+}
+
+function viewLimits(B, isCur) {
+  let h = `<div class="card"><h2>Лимиты по категориям</h2>`;
+  if (!B.cats.length) h += `<div class="mut">Лимитов пока нет.</div>`;
+  B.cats.forEach(c => {
+    h += `<div class="lim" onclick="editLimit(${q(c.name)})">
+      <div class="h"><span>${c.st === "r" ? "🔴" : c.st === "o" ? "🟡" : "🟢"} ${esc(c.name)}</span><b>${fmt(c.spent)} <span class="mut">/ ${fmt(c.limit)}</span></b></div>
+      ${c.note ? `<div class="mut" style="margin-top:2px">💬 ${esc(c.note)}</div>` : ""}
+      ${bar(c.pct, c.st, isCur ? B.frac * 100 : null)}
+      <div class="mut">${c.pct}% · ${c.spent >= c.limit ? "перерасход " + fmt(c.spent - c.limit) : "осталось " + fmt(c.limit - c.spent)}${isCur && c.proj != null ? " · прогноз ≈ " + fmt(Math.round(c.proj)) : ""}</div>
+    </div>`;
+  });
+  if (B.cats.length) h += `<div class="sum"><span>Итого</span><span>${fmt(r2(B.cats.reduce((a, c) => a + c.spent, 0)))} / ${fmt(B.limitsSum)}</span></div>`;
+  h += `<button class="btn btn-primary" style="margin-top:12px" onclick="editLimit(null)">＋ Лимит на категорию</button>`;
+  const sn = Object.keys(B.suggest).length;
+  if (sn) h += `<button class="btn btn-line" style="margin-bottom:0" onclick="applySuggest()">✨ Лимиты по средним тратам (${sn})</button>`;
+  h += `</div>`;
+  if (B.noLimit.length) h += `<div class="card"><h2>Траты без лимита</h2><div class="chips">${B.noLimit.map(c => `<button class="chip" onclick="editLimit(${q(c.name)})">${esc(c.name)}<b>${fmt(c.spent)}</b>${B.suggest[c.name] ? `<span class="pill">≈ ${fmt(B.suggest[c.name])}</span>` : ""}</button>`).join("")}</div><div class="mut" style="margin-top:10px">Нажмите на категорию, чтобы поставить лимит.</div></div>`;
+  return h;
+}
+
+function viewPayments(B) {
+  if (!(B.fixed.length || B.regs.length || B.planItems.length || B.planSkipped.length || B.mand.length))
+    return `<div class="card"><h2>Обязательные платежи</h2><div class="mut">Платежей на этот месяц нет.</div></div>`;
+  let h = `<div class="card"><h2>Обязательные платежи</h2>`;
+  B.fixed.forEach(x => {
+    h += `<div class="row"><div>${esc(x.title)}${x.note ? `<div class="mut">${esc(x.note)}</div>` : ""}</div><b class="${x.left <= 0 ? "g" : ""}">${x.left <= 0 ? "✅ " : ""}${fmt(x.fact)} / ${fmt(x.plan)}</b></div>`;
+  });
+  B.mand.forEach(x => {
+    h += `<div class="row tap" onclick="editLimit(${q(x.name)})"><div>📌 ${esc(x.name)}<div class="mut">обязательная категория${x.note ? " · 💬 " + esc(x.note) : ""}${x.over > 0 ? " · сверх резерва " + fmt(x.over) : x.plan > 0 ? " · осталось " + fmt(x.left) : ""}${x.plan <= 0 ? " · резерв не задан — поставьте лимит" : ""}</div></div><b class="${x.plan > 0 && x.left <= 0 ? "g" : ""}">${x.plan > 0 && x.left <= 0 ? "✅ " : ""}${fmt(x.fact)} / ${fmt(x.plan)}</b></div>`;
+  });
+  B.regs.forEach(x => {
+    h += `<div class="row"><div>${esc(x.title)}<div class="mut">${esc(x.note)}${x.inLimit ? (x.note ? " · " : "") + "внутри лимита «" + esc(x.kat) + "»" : ""}</div></div><b>${fmt(x.plan)}</b></div>`;
+  });
+  B.planItems.forEach(x => {
+    h += `<div class="row tap" onclick="setPlanTask(${q(String(x.id))}, 'off', '${x.pm}')"><div>📋 ${esc(x.title)}<div class="mut">из Плана${x.sec ? " · " + esc(x.sec) : ""}${x.bm && x.bm !== x.pm ? " · план " + esc(ymTitle(x.pm)) : ""}${x.fact > 0 ? " · уже " + fmt(x.fact) + " из " + fmt(x.plan) : ""}${x.forced ? " · учтена вручную" : ""}<br>нажмите, чтобы не учитывать</div></div><b>${fmt(x.left)}</b></div>`;
+  });
+  h += `<div class="sum"><div>Итого в распределении${B.regs.some(x => x.inLimit) ? `<div class="mut" style="font-weight:400">«внутри лимита» уже входят в лимиты</div>` : ""}</div><span>${fmt(B.fixedPlan)}</span></div></div>`;
+  if (B.planSkipped.length) {
+    h += `<div class="card"><h2>Задачи Плана не в сумме</h2><div class="mut" style="margin-bottom:8px">Нажмите, чтобы учесть.</div>`;
+    B.planSkipped.forEach(x => {
+      h += `<div class="row tap" style="opacity:.8" onclick="setPlanTask(${q(String(x.id))}, 'on', '${x.pm}')"><div>▫️ ${esc(x.title)}<div class="mut">${esc(x.why)}</div></div><b style="font-weight:500">${fmt(x.left)}</b></div>`;
+    });
+    h += `</div>`;
+  }
+  return h;
+}
+
+function viewIncome(B) {
+  return `<div class="card"><h2>Доход</h2>
+    <div class="row"><div>💵 Зарплата<div class="mut">${esc(B.sal.src)}</div></div><b>${fmt(B.sal.v)}</b></div>
+    ${ym < curYm() ? "" : `<div class="seg"><button class="${B.cfg.salMode === "avg" ? "on" : ""}" onclick="setSalMode('avg')">Среднее</button><button class="${B.cfg.salMode === "actual" ? "on" : ""}" onclick="setSalMode('actual')">Фактическая</button></div>`}
+    <div class="row tap" onclick="openExtra()"><div>➕ Прочие доходы<div class="mut">${esc(B.otherSrc)}${B.factIncome > 0 ? " · факт: " + fmt(B.factIncome) : ""}</div>${B.cfg.extraNote ? `<div class="mut">💬 ${esc(B.cfg.extraNote)}</div>` : ""}</div><b>${fmt(B.otherIncome)}</b></div>
+    <label class="row" style="justify-content:flex-start;cursor:pointer"><input type="checkbox" ${B.cfg.planTasks ? "checked" : ""} onchange="setPlanTasks(this.checked)" style="width:20px;height:20px;flex:none"><span>Учитывать задачи из Плана в платежах</span></label>
+    <button class="btn btn-line" style="margin:6px 0 0" onclick="openCfg()">⚙ Зарплата и откладывание</button>
+  </div>`;
+}
 
 function render() {
   $("ttl").textContent = ymTitle(ym);
-  const B = compute(ym), isCur = ym === curYm(), isFuture = ym > curYm();
-  let h = "";
-
-  // Бюджет этого месяца не создан — честно говорим об этом, чужие лимиты не подтягиваем
+  const B = compute(ym), isCur = ym === curYm();
   if (!B.exists) {
     const src = B.copyFrom;
     $("app").innerHTML = `<div class="card">
@@ -134,108 +230,9 @@ function render() {
     </div>`;
     return;
   }
-
-  // 1. Итог распределения
-  const parts = [
-    { n: "Платежи", v: B.fixedPlan, c: "var(--purple)" },
-    { n: "Лимиты", v: B.limitsSum, c: "var(--accent)" },
-    { n: "Откладываю", v: B.save, c: "var(--green)" },
-    { n: "Свободно", v: Math.max(0, B.free), c: "var(--orange)" }
-  ];
-  const tot = Math.max(B.income, parts.reduce((a, p) => a + p.v, 0), 1);
-  h += `<div class="card">
-    <h2>Распределение дохода</h2>
-    <div class="mut">Доход (план): <b>${fmt(B.income)}</b> лей</div>
-    <div class="big ${B.free < 0 ? "r" : "g"}">${B.free < 0 ? "−" : ""}${fmt(Math.abs(B.free))} <span style="font-size:16px;font-weight:600">лей ${B.free < 0 ? "перебор" : "не распределено"}</span></div>
-    <div class="stack">${parts.map(p => `<i style="width:${p.v / tot * 100}%;background:${p.c}"></i>`).join("")}</div>
-    <div class="legend">${parts.map(p => `<span style="--c:${p.c}">${p.n}: ${fmt(p.v)}</span>`).join("")}</div>
-    ${B.fixedPlan > 0 ? `<div class="mut" style="margin-top:6px">Платежей осталось внести: <b>${fmt(Math.round(B.payLeft))}</b> лей (кредиты, обязательные категории, План)</div>` : ""}
-    <div class="row" style="margin-top:8px"><div>💵 Зарплата<div class="mut">${esc(B.sal.src)}</div></div><b>${fmt(B.sal.v)}</b></div>
-    ${ym < curYm() ? "" : `<div class="seg"><button class="${B.cfg.salMode === "avg" ? "on" : ""}" onclick="setSalMode('avg')">Среднее</button><button class="${B.cfg.salMode === "actual" ? "on" : ""}" onclick="setSalMode('actual')">Фактическая</button></div>`}
-    <div class="row tap" onclick="openExtra()"><div>➕ Прочие доходы<div class="mut">${esc(B.otherSrc)}${B.factIncome > 0 ? " · факт: " + fmt(B.factIncome) : ""}</div>${B.cfg.extraNote ? `<div class="mut">💬 ${esc(B.cfg.extraNote)}</div>` : ""}</div><b>${fmt(B.otherIncome)}</b></div>
-    <label class="row" style="display:flex;justify-content:flex-start;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" ${B.cfg.planTasks ? "checked" : ""} onchange="setPlanTasks(this.checked)" style="width:20px;height:20px;flex:none"><span>Учитывать задачи из Плана в платежах</span></label>
-    ${B.cfg.planTasks ? `<div class="mut" style="margin:2px 0 6px">В «Платежи» входят обязательные задачи из Плана: <b>${fmt(B.planSum)}</b> лей${B.planItems.length ? " (" + B.planItems.length + " шт.)" : " — незакрытых нет"}.${B.planSkipped.length ? ` Ещё ${B.planSkipped.length} уже учтены в кредитах, картах или лимитах и не дублируются.` : ""}</div>` : ""}
-    <button class="btn btn-line" style="margin-top:10px;margin-bottom:0" onclick="openCfg()">⚙ Параметры (зарплата, откладывание)</button>
-  </div>`;
-
-  // 1б. Запас: сколько настроено откладывать и сколько реально отложено
-  {
-    const R = Calc.reserve(ym), pct = B.save > 0 ? Math.round(R.in / B.save * 100) : 0;
-    h += `<div class="card">
-      <h2>🛡 Запас (откладываю)</h2>
-      <div class="row"><div>Настроено в месяц<div class="mut">${B.save > 0 ? "параметры бюджета" : "не задано — «⚙ Параметры»"}</div></div><b>${fmt(B.save)}</b></div>
-      ${B.save > 0 ? `<div class="row"><div>Отложено в запас<div class="mut">переводы в копилку за месяц</div></div><b>${fmt(R.in)} / ${fmt(B.save)}</b></div>${bar(pct, pct >= 100 ? "" : "o", null)}<div class="mut">${pct}% · ${R.in >= B.save ? "цель месяца выполнена" : "осталось отложить " + fmt(r2(B.save - R.in))}</div>` : ""}
-      ${R.out > 0 ? `<div class="row"><div>Снято из запаса<div class="mut">траты и переводы из копилки</div></div><b class="r">−${fmt(R.out)}</b></div><div class="mut">Итого за месяц: ${R.net < 0 ? "−" : ""}${fmt(Math.abs(R.net))}</div>` : ""}
-    </div>`;
-  }
-
-  // 2. Сколько можно тратить в день
-  if (!isFuture && ym === curYm()) {
-    const over = B.cats.filter(c => c.st === "r").length;
-    h += `<div class="card">
-      <h2>Сегодня</h2>
-      <div class="two">
-        <div><div class="mut">Можно в день</div><div class="big">${B.daysLeft > 0 && B.cats.length ? fmt(Math.floor(B.perDay)) : "—"}</div><div class="mut">осталось ${B.daysLeft} дн.</div>${B.dayCapped ? `<div class="mut r" style="margin-top:4px">ограничено платежами: после платежей и откладывания остаётся ${fmt(Math.max(0, Math.round(B.availLeft)))} лей, а в лимитах ${fmt(Math.round(B.varLeft))}</div>` : ""}</div>
-        <div><div class="mut">Осталось в лимитах</div><div class="big">${B.cats.length ? fmt(Math.round(B.varLeft)) : "—"}</div><div class="mut">потрачено всего ${fmt(B.totalSpent)}</div></div>
-      </div>
-      ${!B.cats.length ? '<div class="mut">Поставьте лимиты на категории — и здесь появится дневной бюджет.</div>' : over ? `<div class="mut r">Исчерпано лимитов: ${over}</div>` : ""}
-    </div>`;
-  }
-
-  // 3. Лимиты по категориям
-  h += `<div class="card"><h2>Лимиты по категориям</h2>`;
-  if (!B.cats.length) h += `<div class="mut">Лимитов пока нет.</div>`;
-  B.cats.forEach(c => {
-    const mark = isCur ? B.frac * 100 : null;
-    h += `<div class="row tap" onclick="editLimit(${JSON.stringify(c.name).replace(/"/g, "&quot;")})" style="display:block">
-      <div style="display:flex;justify-content:space-between;gap:8px"><span>${c.st === "r" ? "🔴" : c.st === "o" ? "🟡" : "🟢"} ${esc(c.name)}</span><b>${fmt(c.spent)} / ${fmt(c.limit)}</b></div>
-      ${c.note ? `<div class="mut" style="margin:2px 0 4px">💬 ${esc(c.note)}</div>` : ""}
-      ${bar(c.pct, c.st, mark)}
-      <div class="mut">${c.pct}% · ${c.spent >= c.limit ? "перерасход " + fmt(c.spent - c.limit) : "осталось " + fmt(c.limit - c.spent)}${isCur && c.proj != null ? " · прогноз ≈ " + fmt(Math.round(c.proj)) : ""}</div>
-    </div>`;
-  });
-  if (B.cats.length) h += `<div class="row" style="border-top:2px solid var(--border);font-weight:700"><div>Итого по категориям</div><b>${fmt(r2(B.cats.reduce((a, c) => a + c.spent, 0)))} / ${fmt(B.limitsSum)}</b></div>`;
-  h += `<button class="btn btn-primary" style="margin-top:10px" onclick="editLimit(null)">＋ Лимит на категорию</button>`;
-  const sn = Object.keys(B.suggest).length;
-  if (sn) h += `<button class="btn btn-line" onclick="applySuggest()">✨ Предложить лимиты по средним тратам (${sn})</button>`;
-  h += `</div>`;
-
-  // 4. Траты без лимита
-  if (B.noLimit.length) {
-    h += `<div class="card"><h2>Траты без лимита</h2>${B.noLimit.map(c => `<div class="row tap" onclick="editLimit(${JSON.stringify(c.name).replace(/"/g, "&quot;")})"><span>${esc(c.name)}${B.suggest[c.name] ? `<span class="pill">≈ ${fmt(B.suggest[c.name])}</span>` : ""}</span><b>${fmt(c.spent)}</b></div>`).join("")}<div class="mut" style="margin-top:6px">Нажмите на категорию, чтобы поставить лимит.</div></div>`;
-  }
-
-  // 5. Обязательные платежи
-  if (B.fixed.length || B.regs.length || B.planItems.length || B.planSkipped.length || B.mand.length) {
-    h += `<div class="card"><h2>Обязательные платежи</h2>`;
-    B.fixed.forEach(x => {
-      h += `<div class="row"><div>${esc(x.title)}${x.note ? `<div class="mut">${esc(x.note)}</div>` : ""}</div><b class="${x.left <= 0 ? "g" : ""}">${x.left <= 0 ? "✅ " : ""}${fmt(x.fact)} / ${fmt(x.plan)}</b></div>`;
-    });
-    B.mand.forEach(x => {
-      h += `<div class="row tap" onclick="editLimit(${JSON.stringify(x.name).replace(/"/g, "&quot;")})"><div>📌 ${esc(x.name)}<div class="mut">обязательная категория${x.note ? " · 💬 " + esc(x.note) : ""}${x.over > 0 ? " · сверх резерва " + fmt(x.over) : x.plan > 0 ? " · осталось " + fmt(x.left) : ""}${x.plan <= 0 ? " · резерв не задан — поставьте лимит" : ""}</div></div><b class="${x.plan > 0 && x.left <= 0 ? "g" : ""}">${x.plan > 0 && x.left <= 0 ? "✅ " : ""}${fmt(x.fact)} / ${fmt(x.plan)}</b></div>`;
-    });
-    B.regs.forEach(x => {
-      h += `<div class="row"><div>${esc(x.title)}<div class="mut">${esc(x.note)}${x.inLimit ? (x.note ? " · " : "") + "внутри лимита «" + esc(x.kat) + "»" : ""}</div></div><b>${fmt(x.plan)}</b></div>`;
-    });
-    B.planItems.forEach(x => {
-      h += `<div class="row tap" onclick="setPlanTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, 'off', '${x.pm}')"><div>📋 ${esc(x.title)}<div class="mut">из Плана${x.sec ? " · " + esc(x.sec) : ""}${x.bm && x.bm !== x.pm ? " · план " + esc(ymTitle(x.pm)) : ""}${x.fact > 0 ? " · уже " + fmt(x.fact) + " из " + fmt(x.plan) : ""}${x.forced ? " · учтена вручную" : ""}<br>нажмите, чтобы не учитывать</div></div><b>${fmt(x.left)}</b></div>`;
-    });
-    if (B.planSkipped.length) {
-      h += `<div class="mut" style="margin:12px 0 2px"><b>Задачи Плана, которые не суммируются</b> (нажмите, чтобы учесть):</div>`;
-      B.planSkipped.forEach(x => {
-        h += `<div class="row tap" style="opacity:.75" onclick="setPlanTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, 'on', '${x.pm}')"><div>▫️ ${esc(x.title)}<div class="mut">${esc(x.why)}</div></div><b style="font-weight:500">${fmt(x.left)}</b></div>`;
-      });
-    }
-    h += `<div class="row" style="border-top:2px solid var(--border);font-weight:700"><div>Итого платежей в распределении${B.regs.some(x => x.inLimit) ? `<div class="mut" style="font-weight:400">регулярные траты «внутри лимита» уже входят в лимиты и здесь не суммируются</div>` : ""}</div><b>${fmt(B.fixedPlan)}</b></div>`;
-    h += `</div>`;
-  }
-
-  // 6. Советы
-  h += `<div class="card"><h2>💡 Советы</h2>${tips(B).map(s => `<div class="tip">${s}</div>`).join("")}</div>`;
-
-  h += `<button class="btn btn-line" style="color:var(--red)" onclick="deleteBudget()">🗑 Удалить бюджет этого месяца</button>`;
-
-  $("app").innerHTML = h;
+  $("app").innerHTML = viewHero(B, isCur) + viewLimits(B, isCur) + viewPayments(B) + viewIncome(B)
+    + `<details class="card"><summary style="cursor:pointer;font-weight:600">💡 Советы</summary><div style="margin-top:10px">${tips(B).map(t => `<div class="tip">${t}</div>`).join("")}</div></details>`
+    + `<button class="btn btn-line" style="color:var(--red)" onclick="deleteBudget()">🗑 Удалить бюджет этого месяца</button>`;
 }
 
 function createBudget(from) {
