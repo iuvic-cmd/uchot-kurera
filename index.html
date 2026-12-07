@@ -500,7 +500,7 @@ function saveDay(){
         msg="✅ Подмога пересчитана от "+date;
       }
     }
-    clearDayForm();refreshAll();Notify.show(msg);
+    clearDayForm();refreshAll();Sound.play("ok");Notify.show(msg);
   }catch(e){Notify.error(e.message)}
 }
 function clearCurrentDay(){

@@ -707,7 +707,6 @@
       const opId = from
         ? FinanceAPI.transfer({ fromWallet: from, toWallet: to, amount, note: f.task.title })
         : FinanceAPI.receive({ wallet: to, amount, category: "Перевод для комунальных", addCategory: true, note: f.task.title });
-      if (global_snd()) Sound.play("win");
       potClose(); potMarkDone(id, amount, opId);
     } catch (e) { $("potErr").textContent = e.message || String(e); }
   }

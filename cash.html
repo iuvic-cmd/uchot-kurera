@@ -578,7 +578,7 @@
       pushUndo({ t: "trip", id, label: `+${km1(trip)} км · ${fmtDate(date)}` });
       toggleMileageForm();
       render();
-      Notify.show(`✅ +${km1(trip)} км. Одометр: ${km1(odo)} км`);
+      Sound.play("ok"); Notify.show(`✅ +${km1(trip)} км. Одометр: ${km1(odo)} км`);
     } catch (e) { Notify.error(e.message); }
   }
 

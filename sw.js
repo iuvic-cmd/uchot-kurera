@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uchot-v58';
+const CACHE_NAME = 'uchot-v59';
 const ASSETS = [
   './',
   './index.html',
@@ -16,12 +16,14 @@ const ASSETS = [
   './js/lib/ui.js',
   './js/lib/notify.js',
   './sounds/tap.mp3',
-  './sounds/ok.mp3',
+  './sounds/flip.mp3',
   './sounds/done.mp3',
-  './sounds/win.mp3',
   './sounds/undo.mp3',
   './sounds/err.mp3',
-  './sounds/flip.mp3',
+  './sounds/spend.mp3',
+  './sounds/income.mp3',
+  './sounds/transfer.mp3',
+  './sounds/pay.mp3',
   './js/lib/guard.js',
   './js/lib/theme.js',
   './js/lib/pin.js',
