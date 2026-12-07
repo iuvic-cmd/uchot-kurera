@@ -480,10 +480,21 @@
     $("closedBtn").style.display = closedN ? "" : "none";
     $("closedBtn").textContent = showClosed ? "Скрыть закрытые" : `Показать закрытые (${closedN})`;
 
-    $("sections").innerHTML = P.sections.map(sectionHtml).join("");
+    $("sections").innerHTML = carryCardHtml() + P.sections.map(sectionHtml).join("");
     updateTotals();
   }
   function toggleClosed() { showClosed = !showClosed; render(); }
+
+  // Карточка с перенесённым остатком (видна, когда переключатель включён)
+  function carryCardHtml() {
+    if (!P.carry) return "";
+    const CP = Plan.carryPreview(plans, P.ym, OPS);
+    if (!CP.from) return "";
+    const row = (t, v) => v ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border)"><span>${t}</span><b style="color:${v > 0 ? "var(--green)" : "var(--red)"}">${v > 0 ? "+" : "−"}${fmt(Math.abs(v))}</b></div>` : "";
+    return `<div class="section"><h2 onclick="document.getElementById('carryRow').scrollIntoView({behavior:'smooth',block:'center'})"><span>↪ Остаток с «${esc(monthLabel(CP.from))}»<span class="tg">доходы</span></span><small>${fmt(CP.mine + CP.pot)}</small></h2>` +
+      (row("👤 Мои (после платежей)", CP.mine) + row("💵 Общий котёл (остаток)", CP.pot) || `<div class="empty">Остатка нет</div>`) +
+      `<div class="hint">Входит в «получено» и в остатки «мои» и «котёл». Выключить можно переключателем вверху.</div></div>`;
+  }
 
   function sectionHtml(sec) {
     const inc = isIncSec(sec);
