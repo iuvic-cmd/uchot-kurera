@@ -101,6 +101,8 @@
     .modal-box label.chk input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
     .hint { font-size: 12px; color: var(--text-dim); margin-top: 6px; line-height: 1.4; }
     .err { color: var(--red); font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .carry{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:10px;font-size:13px;line-height:1.4;cursor:pointer}
+  .carry input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
   .linkbtn{width:100%;margin-top:8px;padding:11px;border:1px dashed var(--accent);border-radius:10px;background:transparent;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
 .lpick{max-height:48vh;overflow:auto;margin:6px 0;border:1px solid var(--border);border-radius:10px}
 .lrow{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid var(--border);cursor:pointer}
@@ -126,6 +128,7 @@
     <div class="bar"><i id="barFill"></i></div>
     <div class="sum-sub"><span id="sumPaid"></span><span id="sumCnt"></span></div>
     <div class="sum-inc" id="sumInc" style="display:none"></div>
+    <label class="carry" id="carryRow" style="display:none"><input type="checkbox" id="carryChk" onchange="setCarry(this.checked)"><span id="carryTxt"></span></label>
     <div class="pairs" id="pairs" style="display:none">
       <div id="pairPot"><small>💵 В котле осталось</small><b id="pairPotV">0</b><i id="pairPotS"></i></div>
       <div id="pairMine"><small>👤 Мои остались</small><b id="pairMineV">0</b><i id="pairMineS"></i></div>
@@ -524,7 +527,8 @@
   // Общий котёл из «Финансов»: баланс кошелька и его движение за месяц ym (какой кошелёк — в настройках плана)
   const potWalletInfo = ym => Plan.potWalletInfo(ym, AppStorage.get("plan_cfg", {}) || {}, State.getWallets() || {}, State.getOps() || []);
   function updateTotals() {
-    const T = Plan.totals(P, OPS);
+    const CP = Plan.carryPreview(plans, P.ym, OPS), T = Plan.totals(P, OPS, P.carry ? CP : null);
+    updateCarry(CP);
     const exp = P.sections.flatMap(s => s.tasks.filter(t => !Plan.isIncTask(t, s))), nDone = exp.filter(isClosed).length;
     const allPaid = T.plan > 0 && T.left <= 0;
     $("sum").classList.toggle("done", allPaid);
@@ -579,6 +583,20 @@
       $("totMineSub").textContent = `получено ${fmt(T.mine.in)} · потрачено ${fmt(T.mine.out)} из ${fmt(T.mine.outPlan)}`;
     }
   }
+
+  // Остаток прошлого месяца: переключатель «включать в этот месяц или нет»
+  function updateCarry(CP) {
+    const row = $("carryRow");
+    if (!CP.from) { row.style.display = "none"; return; }
+    row.style.display = "";
+    $("carryChk").checked = !!P.carry;
+    const parts = [];
+    if (CP.mine) parts.push(`мои ${CP.mine > 0 ? "+" : "−"}${fmt(Math.abs(CP.mine))}`);
+    if (CP.pot) parts.push(`котёл ${CP.pot > 0 ? "+" : "−"}${fmt(Math.abs(CP.pot))}`);
+    $("carryTxt").innerHTML = `<b>↪ Включать остаток прошлого месяца</b><br>${esc(monthLabel(CP.from))}: ${parts.join(" · ") || "остатка нет"}` +
+      `<br><span style="color:var(--text-dim)">${P.carry ? "включён в доходы и в «мои»/«котёл»" : "не включён — месяц считается с нуля"}</span>`;
+  }
+  function setCarry(v) { P.carry = !!v; persist(); render(); }
 
   function findTask(id) {
     for (const s of P.sections) {
