@@ -669,6 +669,14 @@
   // Взнос в котёл (задача в доходном блоке котла): при галочке предлагаем реально зачислить сумму в кошелёк котла из настроек Плана
   let potPending = null;
   function potWalletName() { const w = (AppStorage.get("plan_cfg", {}) || {}).potWallet, ws = State.getWallets() || {}; return w && w in ws ? w : ""; }
+  // Привязка взноса к операции действительна, только если эта операция существует и это зачисление именно в кошелёк котла
+  // (номер операции мог остаться от удалённой/другой операции — тогда «внесено» считалось бы, а деньги в кошелёк не попали).
+  function potOpValid(t) {
+    if (t.potOp == null) return false;
+    const w = potWalletName(); if (!w) return false;
+    const z = (State.getOps() || []).find(x => x && String(x.id) === String(t.potOp));
+    return !!z && ((z.tip === "Доход" && z.koshel === w) || (z.tip === "Перевод" && z.kuda === w));
+  }
   function isPotFill(t, sec) { return Calc.isPotSection(sec) && Calc.isIncomeSection(sec) && !isAuto(t); }
   function potMarkDone(id, amount, opId) {
     const f = findTask(id); if (!f) return;
@@ -705,6 +713,7 @@
     const f = findTask(id);
     if (!f) return;
     const t = f.task;
+    if (t.potOp != null && !potOpValid(t)) { delete t.potOp; delete t.potOpAmt; }   // «битая» привязка: не трогаем чужую операцию и спрашиваем про зачисление заново
     if (val && !t.done && potWalletName() && isPotFill(t, f.sec) && !t.potOp) { potAsk(f); return; }
     if (!val && t.potOp) {
       if (FinanceAPI.exists(t.potOp)) {
