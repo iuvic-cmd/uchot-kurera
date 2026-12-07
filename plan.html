@@ -709,6 +709,7 @@
       potClose(); potMarkDone(id, amount, opId);
     } catch (e) { $("potErr").textContent = e.message || String(e); }
   }
+  const global_snd = () => typeof Sound !== "undefined";
   function toggleDone(id, val) {
     const f = findTask(id);
     if (!f) return;
@@ -722,6 +723,7 @@
       delete t.potOp;
     }
     t.done = val;
+    if (val && global_snd()) Sound.play("ok");
     if (!isAuto(t)) {
       if (val && !num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
       else if (!val && t.factAuto) { t.fact = 0; delete t.factAuto; }

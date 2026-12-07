@@ -46,6 +46,16 @@
     <p class="hint" style="margin: 10px 0 0;">«Авто» повторяет настройку телефона. Выбор действует на всех страницах приложения.</p>
   </div>
 
+  <!-- Звуки -->
+  <div class="card">
+    <h3>🔔 Звуки</h3>
+    <div class="theme-seg" id="sndSeg" style="grid-template-columns: repeat(2, 1fr);">
+      <button data-snd="1" onclick="setSnd(true)">🔔<br>Включены</button>
+      <button data-snd="0" onclick="setSnd(false)">🔕<br>Выключены</button>
+    </div>
+    <p class="hint" style="margin: 10px 0 0;">Звуки в стиле старой «аськи»: при переходе между вкладками, отметке задачи и сохранении. Если на iPhone включён беззвучный режим (переключатель сбоку), звука не будет.</p>
+  </div>
+
   <!-- PIN -->
   <div class="card">
     <h3>🔐 PIN-код</h3>
@@ -179,6 +189,9 @@
     const m = Theme.get();
     document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
   }
+  function refreshSnd() { const on = Sound.isOn() ? "1" : "0"; document.querySelectorAll("#sndSeg button").forEach(b => b.classList.toggle("on", b.dataset.snd === on)); }
+  function setSnd(v) { Sound.set(v); refreshSnd(); }
+  refreshSnd();
   function setTheme(mode) { Theme.set(mode); refreshThemeButtons(); }
   refreshThemeButtons();
 
