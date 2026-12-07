@@ -55,7 +55,7 @@ label{font-size:13px;color:var(--text-dim);display:block;margin-top:6px}
   <a href="today.html"><span>🏠</span>Сегодня</a>
   <a href="index.html"><span>📦</span>Учёт</a>
   <a href="fin.html" class="active"><span>💼</span>Финансы</a>
-  <a href="budget.html"><span>💰</span>Бюджет</a>
+  <a href="budget-simple.html"><span>💰</span>Бюджет</a>
   <a href="cash.html"><span>🛵</span>Скутер</a>
   <a href="stats.html"><span>📈</span>Отчёты</a>
   <a href="plan.html"><span>📋</span>План</a>
@@ -290,7 +290,7 @@ function sect(){
   return innerNav()+
   `<div class="sum" onclick="go('wal')"><small>Всего на счетах</small><b>${L(tot)}</b><span>Кошельки: ${ws.length}</span><i>›</i></div>
   <div class="grid2">
-    ${tile("10,132,255","📊","Бюджет месяца",bud.v,bud.c,bud.p,"location.href='budget.html'")}
+    ${tile("10,132,255","📊","Бюджет месяца",bud.v,bud.c,bud.p,"location.href='budget-simple.html'")}
     ${tile("255,149,0","💳","Кредитные карты",S.kartki.length?L(td):"нет карт",S.kartki.length?"долг":"нажми, чтобы добавить",S.kartki.length&&tl>0?td/tl:null,"go('cards')")}
     ${tile("52,199,89","🎯","Цели",gs.length?L(ga):"нет целей",gs.length?"накоплено":"нажми, чтобы добавить",gs.length&&gt>0?ga/gt:null,"go('goal')")}
     ${tile("175,82,222","📈","Отчёты и капитал",sg(net),"баланс за месяц",null,"go('rep')")}
@@ -305,7 +305,7 @@ function sect(){
   <div class="foot"><a href="settings.html">⚙ Настройки</a><a href="settings.html">Копия, импорт и сброс данных</a></div>`}
 
 /* ---- бюджет: теперь отдельная вкладка «Бюджет» (лимиты хранятся там же — ключ byudzhety) ---- */
-function bud(){return innerNav()+back("Бюджет")+`<div class="card"><div class="mut">Бюджет — отдельная вкладка: лимиты по категориям, дневной остаток и платежи месяца.</div><button class="bt pri" style="margin-top:8px" onclick="location.href='budget.html'">💰 Открыть бюджет</button></div>`}
+function bud(){return innerNav()+back("Бюджет")+`<div class="card"><div class="mut">Бюджет — отдельная вкладка: лимиты по категориям, дневной остаток и платежи месяца.</div><button class="bt pri" style="margin-top:8px" onclick="location.href='budget-simple.html'">💰 Открыть бюджет</button></div>`}
 
 /* ---- долги ---- */
 function debt(){const o=S.dolgi.filter(d=>d.ostatok>0);return innerNav()+back("Долги")+`<div class="card">${o.map(d=>`<div class="row" onclick="payD(${d.id})"><div>${d.napr==="Я должен"?"🔴":"🟢"} ${esc(d.kto)}<div class="mut">${esc(d.napr)} · ${esc((d.data||"").slice(0,10))}${d.zametka?" · "+esc(d.zametka):""}</div></div><b>${fmt(d.ostatok)} ${esc(ds(d))}</b></div>`).join("")||'<div class="mut">Открытых долгов нет</div>'}</div><div class="mut">Нажми на долг, чтобы погасить.</div><button class="bt pri" onclick="newD()">Новый долг</button>`}

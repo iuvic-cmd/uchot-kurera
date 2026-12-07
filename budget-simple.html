@@ -90,6 +90,8 @@ let ym = curYm();
 const ymTitle = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
 const sg = v => (v < 0 ? "−" : "") + fmt(Math.abs(Math.round(v)));
 const line = (t, v, cls, sub) => `<div class="row"><div>${t}${sub ? `<div class="mut">${sub}</div>` : ""}</div><b class="${cls || ""}">${v}</b></div>`;
+let skippedOpen = false;
+function toggleSkipped() { skippedOpen = !skippedOpen; render(); }
 function render() {
   $("ttl").textContent = ymTitle(ym);
   const B = Calc.budget(ym), isCur = ym === curYm(), isFuture = ym > curYm();
@@ -121,9 +123,12 @@ function render() {
   B.planItems.forEach(x => pay.push(["📋 " + x.title, x.left, x.sec || "из Плана"]));
   if (pay.length) h += `<div class="card"><h2>Что входит в платежи</h2>${pay.map(p => line(esc(p[0]), fmt(p[1]), "", esc(p[2] || ""))).join("")}
     <div class="row" style="border-top:2px solid var(--border);font-weight:700"><div>Итого</div><b>${fmt(B.fixedPlan)}</b></div></div>`;
-  // Задачи Плана, которые в платежи не вошли (исключены вручную или уже учтены в другом месте) — раньше были совсем не видны
-  if (B.cfg.planTasks && B.planSkipped.length) h += `<div class="card"><h2>Не вошли в платежи</h2><div class="mut" style="margin-bottom:4px">Нажмите на строку, чтобы учесть её в платежах.</div>${B.planSkipped.map(x =>
-    `<div class="row tap" onclick="includeTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, '${x.pm}')"><div>▫️ ${esc(x.title)}<div class="mut">${esc(x.why)}</div></div><b style="font-weight:500">${fmt(x.left)}</b></div>`).join("")}</div>`;
+  // Задачи Плана, которые в платежи не вошли (исключены вручную или уже учтены в другом месте) — свёрнуты в кнопку
+  if (B.cfg.planTasks && B.planSkipped.length) {
+    h += `<button class="btn btn-line" onclick="toggleSkipped()">▫️ Не вошли в платежи (${B.planSkipped.length}) ${skippedOpen ? "▲" : "▼"}</button>`;
+    if (skippedOpen) h += `<div class="card"><div class="mut" style="margin-bottom:4px">Нажмите на строку, чтобы учесть её в платежах.</div>${B.planSkipped.map(x =>
+      `<div class="row tap" onclick="includeTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, '${x.pm}')"><div>▫️ ${esc(x.title)}<div class="mut">${esc(x.why)}</div></div><b style="font-weight:500">${fmt(x.left)}</b></div>`).join("")}</div>`;
+  }
   const D = B.dups || [];
   h += `<button class="btn ${D.length ? "btn-primary" : "btn-line"}" onclick="checkDups()">🔍 Проверить двойные платежи${D.length ? " (" + D.length + ")" : ""}</button><div id="dups"></div>`;
   h += `<a class="btn btn-line" href="budget.html" style="display:block;text-align:center;text-decoration:none">Подробный бюджет (лимиты, параметры) →</a>`;
