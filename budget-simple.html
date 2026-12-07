@@ -121,6 +121,9 @@ function render() {
   B.planItems.forEach(x => pay.push(["📋 " + x.title, x.left, x.sec || "из Плана"]));
   if (pay.length) h += `<div class="card"><h2>Что входит в платежи</h2>${pay.map(p => line(esc(p[0]), fmt(p[1]), "", esc(p[2] || ""))).join("")}
     <div class="row" style="border-top:2px solid var(--border);font-weight:700"><div>Итого</div><b>${fmt(B.fixedPlan)}</b></div></div>`;
+  // Задачи Плана, которые в платежи не вошли (исключены вручную или уже учтены в другом месте) — раньше были совсем не видны
+  if (B.cfg.planTasks && B.planSkipped.length) h += `<div class="card"><h2>Не вошли в платежи</h2><div class="mut" style="margin-bottom:4px">Нажмите на строку, чтобы учесть её в платежах.</div>${B.planSkipped.map(x =>
+    `<div class="row tap" onclick="includeTask(${JSON.stringify(String(x.id)).replace(/"/g, "&quot;")}, '${x.pm}')"><div>▫️ ${esc(x.title)}<div class="mut">${esc(x.why)}</div></div><b style="font-weight:500">${fmt(x.left)}</b></div>`).join("")}</div>`;
   const D = B.dups || [];
   h += `<button class="btn ${D.length ? "btn-primary" : "btn-line"}" onclick="checkDups()">🔍 Проверить двойные платежи${D.length ? " (" + D.length + ")" : ""}</button><div id="dups"></div>`;
   h += `<a class="btn btn-line" href="budget.html" style="display:block;text-align:center;text-decoration:none">Подробный бюджет (лимиты, параметры) →</a>`;
@@ -133,6 +136,7 @@ function checkDups() {
       <button class="btn btn-line" style="margin:6px 0 0" onclick="fixDup(${JSON.stringify(String(d.id)).replace(/"/g, "&quot;")}, '${d.pm}')">Исключить «${esc(d.title)}»</button></div>`).join("") + `</div>`
     : `<div class="card"><h2>✅ Двойных платежей не найдено</h2><div class="mut">Каждый платёж учтён один раз.</div></div>`;
 }
+function includeTask(id, pm) { try { FinanceAPI.planTaskBudget(pm, id, "on"); } catch (e) { return Notify.error(e.message || String(e)); } render(); }
 function fixDup(id, pm) { try { FinanceAPI.planTaskBudget(pm, id, "off"); } catch (e) { return Notify.error(e.message || String(e)); } render(); checkDups(); }
 $("prev").onclick = () => { ym = UI.date.shift(ym, -1); render(); };
 $("next").onclick = () => { ym = UI.date.shift(ym, 1); render(); };
