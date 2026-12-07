@@ -6,8 +6,10 @@
     // ---------- Звуки ----------
     // Файлы лежат в папке sounds/ (кэшируются сервис-воркером). Играем через Web Audio: мгновенно и без задержки.
     const SKEY = "snd_on";
-    const FILES = { tap: ["sounds/tap.mp3", 0.6], ok: ["sounds/ok.mp3", 0.8], done: ["sounds/done.mp3", 0.8], win: ["sounds/win.mp3", 0.6],
-        undo: ["sounds/undo.mp3", 0.6], err: ["sounds/err.mp3", 0.6], flip: ["sounds/flip.mp3", 1] };
+    // Каждому событию — свой звук: вкладки/месяцы, галочки плана, трата, доход, перевод, платёж, отмена, ошибка
+    const FILES = { tap: ["sounds/tap.mp3", 0.6], flip: ["sounds/flip.mp3", 1], done: ["sounds/done.mp3", 0.8], undo: ["sounds/undo.mp3", 0.6],
+        err: ["sounds/err.mp3", 0.6], spend: ["sounds/spend.mp3", 0.8], income: ["sounds/income.mp3", 0.8], transfer: ["sounds/transfer.mp3", 0.8],
+        pay: ["sounds/pay.mp3", 0.6], ok: ["sounds/spend.mp3", 0.8] };
     let actx = null, loading = false;
     const bufs = {};
     const enabled = () => { try { return localStorage.getItem(SKEY) !== "0"; } catch (e) { return true; } };
@@ -24,6 +26,7 @@
     ctx(false);
     function load() {
         Object.keys(FILES).forEach(k => {
+            if (k === "ok") return;
             fetch(FILES[k][0]).then(r => r.arrayBuffer())
                 .then(ab => new Promise((ok, no) => actx.decodeAudioData(ab, ok, no)))
                 .then(b => { bufs[k] = b; }).catch(() => { /* звук не обязателен */ });
@@ -31,10 +34,12 @@
     }
     function play(name) {
         if (!enabled() || !FILES[name]) return;
-        const c = ctx(); if (!c || !bufs[name]) return;
+        const c = ctx(); if (!c) return;
+        if (name === "ok") name = "spend";
+        if (!bufs[name]) return;
         try {
             const src = c.createBufferSource(), g = c.createGain();
-            src.buffer = bufs[name]; g.gain.value = FILES[name][1];
+            src.buffer = bufs[name]; g.gain.value = (FILES[name] || FILES.spend)[1];
             src.connect(g); g.connect(c.destination); src.start(0);
         } catch (e) { /* звук не обязателен */ }
     }
@@ -47,12 +52,6 @@
         ev.preventDefault();
         play("tap");
         setTimeout(() => { location.href = href; }, 160);
-    }, true);
-    // Общий лёгкий «тик» на нажатия кнопок и плиток по всему приложению (отдельные звуки — у галочек, сохранения, ошибок)
-    document.addEventListener("click", ev => {
-        const el = ev.target && ev.target.closest ? ev.target.closest("button, .btn, .tile, .row.tap, summary, .linkbtn") : null;
-        if (!el || el.id === "sndMute" || el.closest(".tabbar") || !enabled()) return;
-        play("tap");
     }, true);
     // Кнопка «выключить звук» на каждой странице (маленькая, слева над нижним меню)
     function muteBtn() {
@@ -68,7 +67,7 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", muteBtn); else muteBtn();
 
     function show(message, isError = false) {
-        play(isError ? "err" : "ok");
+        if (isError) play("err");
         // Удаляем предыдущее, если висит
         const old = document.querySelector(".toast");
         if (old) old.remove();
@@ -99,7 +98,7 @@
         set(v) {
             try { localStorage.setItem(SKEY, v ? "1" : "0"); } catch (e) { /* ничего */ }
             try { global.dispatchEvent(new Event("snd-change")); } catch (e) { /* ничего */ }
-            if (v) play("ok");
+            if (v) play("done");
         }
     };
 })(window);
