@@ -6,9 +6,10 @@
     // ---------- Звуки ----------
     // Файлы лежат в папке sounds/ (кэшируются сервис-воркером). Играем через Web Audio: мгновенно и без задержки.
     const SKEY = "snd_on";
-    // Каждому событию — свой звук: вкладки/месяцы, галочки плана, трата, доход, перевод, платёж, отмена, ошибка
-    const FILES = { tap: ["sounds/tap.mp3", 0.6], flip: ["sounds/flip.mp3", 1], done: ["sounds/done.mp3", 0.8], undo: ["sounds/undo.mp3", 0.6],
-        err: ["sounds/err.mp3", 0.6], spend: ["sounds/spend.mp3", 0.8], income: ["sounds/income.mp3", 0.8], transfer: ["sounds/transfer.mp3", 0.8],
+    // Каждому событию — свой звук: вкладки (шелест листа — page), месяцы (flip), галочки плана, трата, доход, перевод, платёж, отмена.
+    // Резкий короткий «tap» теперь только для запретов и ошибок (err): не хватает денег, нельзя удалить, неверный ввод.
+    const FILES = { tap: ["sounds/tap.mp3", 0.8], page: ["sounds/page.mp3", 1], flip: ["sounds/flip.mp3", 1], done: ["sounds/done.mp3", 0.8], undo: ["sounds/undo.mp3", 0.6],
+        err: ["sounds/tap.mp3", 0.8], spend: ["sounds/spend.mp3", 0.8], income: ["sounds/income.mp3", 0.8], transfer: ["sounds/transfer.mp3", 0.8],
         pay: ["sounds/pay.mp3", 0.6], ok: ["sounds/spend.mp3", 0.8] };
     let actx = null, loading = false;
     const bufs = {};
@@ -43,15 +44,15 @@
             src.connect(g); g.connect(c.destination); src.start(0);
         } catch (e) { /* звук не обязателен */ }
     }
-    // Нижнее меню: звук при переходе. Страница перезагружается, поэтому переход чуть откладываем, чтобы звук успел прозвучать.
+    // Нижнее меню: шелест листа при переходе. Страница перезагружается, поэтому переход чуть откладываем (0,3 с), чтобы звук успел прозвучать.
     document.addEventListener("click", ev => {
         const a = ev.target && ev.target.closest ? ev.target.closest(".tabbar a[href]") : null;
         if (!a || !enabled() || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
         const href = a.getAttribute("href");
         if (a.classList.contains("active") || !ctx()) return;
         ev.preventDefault();
-        play("tap");
-        setTimeout(() => { location.href = href; }, 160);
+        play("page");
+        setTimeout(() => { location.href = href; }, 300);
     }, true);
     // Кнопка «выключить звук» на каждой странице (маленькая, слева над нижним меню)
     function muteBtn() {
