@@ -693,6 +693,55 @@ atest("Backup.copy: нет данных — ошибка; буфер недос�
 });
 
 
+// ---------- Экспорт по темам ----------
+console.log("Экспорт по темам");
+function themed() {
+    const e = load(), AS = e.win.AppStorage, api = e.win.FinanceAPI;
+    AS.set("wallets", { "Наличные": 1000 });
+    api.spend({ wallet: "Наличные", amount: 100, category: "Топливо (Скутер)", note: "5л" });
+    api.spend({ wallet: "Наличные", amount: 50, category: "Продукты" });
+    api.receive({ wallet: "Наличные", amount: 30, category: "Чаевые" });
+    AS.set("scooter", { currentKm: 100 });
+    AS.set("dolgi", [{ id: 1, kto: "Иван", napr: "Я должен", summa: 500, ostatok: 500 }]);
+    AS.set("days", { "2026-12-01": { type: "work", night: 1, ap: 0, total: 74 } });
+    return e;
+}
+["py", "json"].forEach(fmt => test("тема «Скутер»: только связанные ключи и операции (" + fmt + ")", () => {
+    const e = themed(), r = e.win.Backup.build(fmt, "scooter");
+    assert.strictEqual(r.count, 2);   // scooter + ops
+    assert.ok(/scooter/.test(r.text) && !/dolgi|Иван|days/.test(r.text));
+    assert.ok(/Топливо/.test(r.text) && !/Продукты/.test(r.text));
+    assert.ok(/-scooter/.test(r.suffix));
+}));
+test("тема «Долги»: ключи долгов, без скутера и дней", () => {
+    const e = themed(), r = e.win.Backup.build("py", "debts");
+    assert.ok(/dolgi = /.test(r.text) && !/Топливо|days = |scooter = /.test(r.text));
+});
+test("тема без данных: count = 0; полный экспорт не меняется", () => {
+    const e = themed();
+    assert.strictEqual(e.win.Backup.build("py", "plan").count, 0);
+    const full = e.win.Backup.build("py");
+    assert.ok(/dolgi = /.test(full.text) && /scooter = /.test(full.text) && !/ЧАСТЬ/.test(full.text));
+});
+["py", "json"].forEach(fmt => test("частичная копия помечена и разбирается как part (" + fmt + ")", () => {
+    const e = themed(), r = e.win.Backup.build(fmt, "scooter"), p = e.win.Backup.parse(r.text);
+    assert.strictEqual(p.part, "scooter");
+    assert.ok(p.data["uchot.v2.scooter"] && !p.data["uchot.v2.dolgi"]);
+    assert.strictEqual(e.win.Backup.parse(e.win.Backup.build(fmt).text).part, null);
+}));
+test("слияние журнала: операции из файла заменяют одноимённые, остальные остаются", () => {
+    const cur = [{ id: 1, summa: 10 }, { id: 2, summa: 20 }, { id: 3, summa: 30 }];
+    const m = JSON.parse(JSON.stringify(themed().win.Backup.mergeOps(cur, [{ id: 2, summa: 99 }, { id: 4, summa: 40 }])));
+    assert.deepStrictEqual(m.map(o => o.id + ":" + o.summa), ["1:10", "2:99", "3:30", "4:40"]);
+});
+atest("частичная копия не сбрасывает напоминание о полной копии", async () => {
+    const e = themed(); e.win.navigator.clipboard = { writeText: async () => {} };
+    await e.win.Backup.copy("py", "scooter");
+    assert.strictEqual(e.win.AppStorage.get("last_backup", null), null);
+    await e.win.Backup.copy("py");
+    assert.ok(e.win.AppStorage.get("last_backup", null));
+});
+
 // ---------- Итоги Плана: доходы не входят в расходы ----------
 console.log("Итоги Плана и доходы");
 function incPlanEnv() {
