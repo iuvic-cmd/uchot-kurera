@@ -900,6 +900,55 @@ test("закрытая галочкой задача без операции с�
     assert.strictEqual(t.fact, 820);
 });
 
+// ---------- Месячный и годовой отчёты ----------
+console.log("Отчёты: месяц и год");
+function yearEnv() {
+    const e = load("2026-12-10"), St = e.win.State, api = e.win.FinanceAPI;
+    St.setDays({
+        "2025-12-05": { type: "work", night: 2, ap: 2, total: 300 },
+        "2026-01-10": { type: "work", night: 5, ap: 5, total: 1000 }, "2026-01-11": { type: "short", night: 1, ap: 0, total: 100 },
+        "2026-03-02": { type: "work", night: 3, ap: 3, total: 600 }, "2026-12-01": { type: "work", night: 2, ap: 0, total: 200 } });
+    api.receive({ wallet: "Наличные", amount: 500, category: "Чаевые", date: "2026-01-12" });
+    api.spend({ wallet: "Наличные", amount: 200, category: "Продукты", date: "2026-01-15" });
+    api.spend({ wallet: "Наличные", amount: 50, category: "Продукты", date: "2026-03-03" });
+    return e;
+}
+test("годовой отчёт: итоги = сумме месяцев, лучший/худший месяц, активные месяцы", () => {
+    const e = yearEnv(), R = e.run("Report.yearReport(2026)");
+    assert.strictEqual(R.months.length, 12);
+    near(R.T.salary, 1900); near(R.T.income, 500); near(R.T.expenses, 250); near(R.T.net, 2150);
+    assert.strictEqual(R.T.totalOrders, 19); assert.strictEqual(R.activeN, 3);
+    assert.strictEqual(R.best.ym, "2026-01"); assert.strictEqual(R.worst.ym, "2026-12");
+    near(R.avgMonth, 1900 / 3);
+    const sumNet = R.months.reduce((t, m) => t + m.M.net, 0); near(sumNet, R.T.net);
+    assert.strictEqual(R.cats.list[0][0], "Продукты"); near(R.cats.total, 250);
+});
+test("годовой отчёт: сравнение с прошлым годом и пустой год", () => {
+    const e = yearEnv(), R = e.run("Report.yearReport(2026)");
+    assert.ok(R.hasPrev); near(R.prevYear.salary, 300);
+    const c = R.cmp.find(x => x.key === "salary"); near(c.diff, 1600); assert.strictEqual(c.good, true);
+    const ex = R.cmp.find(x => x.key === "expenses"); assert.strictEqual(ex.good, false);   // расходы выросли — это плохо
+    const E = e.run("Report.yearReport(2030)"); assert.strictEqual(E.hasData, false); assert.strictEqual(E.activeN, 0); assert.strictEqual(E.best, null);
+});
+test("месячный отчёт: сравнение с прошлым месяцем, декабрь→январь через границу года", () => {
+    const e = yearEnv(), R = e.run("Report.monthReport('2026-01')");
+    assert.strictEqual(R.prevYm, "2025-12"); near(R.PM.salary, 300); near(R.M.salary, 1100);
+    near(R.cmp.find(x => x.key === "net").cur, 1100 + 500 - 200);
+    assert.strictEqual(e.run("Report.monthReport('2026-05').hasData"), false);
+});
+test("текст и CSV: ключевые цифры, BOM, десятичная запятая, экранирование", () => {
+    const e = yearEnv(), f = e.run("(x) => String(Math.round(x))");
+    const T = e.run("Report.yearText(Report.yearReport(2026))");
+    assert.ok(/Отчёт за 2026 год/.test(T) && /Заработано: 1900/.test(T) && /Январь: 1100/.test(T.replace("январь", "Январь")));
+    const M = e.run("Report.monthText(Report.monthReport('2026-01'))");
+    assert.ok(/январь 2026/.test(M) && /Продукты: 200/.test(M));
+    const csv = e.run("Report.yearCsv(Report.yearReport(2026))");
+    assert.strictEqual(csv.charCodeAt(0), 0xFEFF); assert.ok(/ИТОГО;1900;500;250;2150/.test(csv));
+    assert.ok(e.run("Report.monthCsv(Report.monthReport('2026-01'))").includes("Продукты;200"));
+    const e2 = yearEnv(); e2.win.State.setOps(e2.win.State.getOps().concat([{ id: 999, tip: "Трата", kat: 'А;"Б"', summa: 7, baz: 7, data: "2026-03-04 10:00", kosh: "Наличные" }]));
+    assert.ok(e2.run("Report.yearCsv(Report.yearReport(2026))").includes('"А;""Б""";7'));
+});
+
 Promise.all(pending).then(() => {
     console.log("\n" + passed + " passed, " + failed + " failed");
     process.exit(failed ? 1 : 0);
