@@ -46,17 +46,89 @@
         return v;
     };
 
-    function build(fmt) {
-        const data = collect(), names = Object.keys(data).filter(k => k !== "scooter_undo").sort();
-        names.forEach(k => { data[k] = slim(k, data[k]); });
+    // ===== Темы экспорта =====
+    // Тема — часть данных по смыслу (скутер, долги и т.д.): ключи хранилища + выборка операций из общего журнала `ops`.
+    // Файл темы — «частичная копия»: в нём помечено, что это часть, и импорт такого файла дополняет данные, ничего не удаляя.
+    const SCOOTER_COMP = ["comp_oil", "comp_air_filter", "comp_belt", "comp_brakes", "official_tech", "official_tax", "official_insurance"];
+    const opRefT = o => (o && o.ref && typeof o.ref === "object") ? o.ref.t : null;
+    const THEMES = [
+        { id: "scooter", icon: "🏍️", name: "Скутер", hint: "пробег, заправки, расходники, документы и все связанные траты",
+          keys: ["scooter", "scooter_fuel", "mileage_log", "scooter_expenses"].concat(SCOOTER_COMP),
+          // операции: категория со «Скутер»/«мопед», ссылка на заправку/замену/документ, либо операция, на которую ссылается запись скутера
+          ops(o, ctx) {
+              return /скутер|мопед/i.test(o.kat || "") || /^(fuel|comp|off)$/.test(opRefT(o) || "") || ctx.scooterOps.has(o.id);
+          } },
+        { id: "debts", icon: "💳", name: "Долги и обязательства", hint: "долги, кредиты, кредитки, ломбард, рассрочки, регулярные платежи и операции по ним",
+          keys: ["dolgi", "kredity", "kartki", "lombard", "lombard_info", "rassrochki", "regulyarnye", "kursy", "valyuty"],
+          ops: o => /^(Долг|Кредит|Кредитка|Ломбард|Рассрочка)$/.test(o.tip || "") },
+        { id: "money", icon: "💼", name: "Кошельки и операции", hint: "кошельки, весь журнал операций, категории, курсы, цели, активы",
+          keys: ["wallets", "ops", "categories", "kursy", "valyuty", "celi", "aktivy", "regulyarnye", "arhiv"],
+          ops: () => true },
+        { id: "savings", icon: "🎯", name: "Цели и активы", hint: "накопления, активы и операции по целям",
+          keys: ["celi", "aktivy"],
+          ops: o => o.tip === "Цель" },
+        { id: "work", icon: "📆", name: "Работа и зарплата", hint: "дни и заказы, график смен, тариф, закрытые периоды, зарплата и чаевые",
+          keys: ["days", "orders_log", "shift", "help", "roster", "tariff", "salary_pc", "salary_closed"],
+          ops: o => opRefT(o) === "salary" || /зарплат|чаев/i.test(o.kat || "") },
+        { id: "plan", icon: "📋", name: "План и бюджет", hint: "планы по месяцам, лимиты бюджета, настройки плана",
+          keys: ["budgets_m", "plans", "plan", "plan_archive", "plan_cfg", "plan_auto_off"],
+          ops: null }
+    ];
+    const themeById = id => THEMES.find(t => t.id === id) || null;
+    const asTheme = t => (t && typeof t === "object") ? t : themeById(t);
+
+    // Идентификаторы операций, на которые ссылаются записи скутера (opId в истории замен, заправках, расходах)
+    function scooterOpIds(data) {
+        const ids = new Set(), add = v => { if (v !== null && v !== undefined && v !== "") ids.add(v); };
+        SCOOTER_COMP.forEach(k => { const h = data[k] && data[k].history; if (Array.isArray(h)) h.forEach(r => r && add(r.opId)); });
+        ["scooter_fuel", "scooter_expenses"].forEach(k => { if (Array.isArray(data[k])) data[k].forEach(r => r && add(r.opId)); });
+        return ids;
+    }
+
+    // Выбрать из данных часть, относящуюся к теме
+    function pickTheme(data, theme) {
+        const out = {}, ctx = { scooterOps: scooterOpIds(data) };
+        theme.keys.forEach(k => {
+            if (!(k in data) || k === "ops") return;
+            const v = data[k];
+            if (v === null || v === undefined) return;
+            if ((Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) return;
+            out[k] = v;
+        });
+        if (theme.ops && Array.isArray(data.ops)) {
+            const list = data.ops.filter(o => o && theme.ops(o, ctx));
+            if (list.length) out.ops = list;
+        }
+        return out;
+    }
+
+    function build(fmt, theme) {
+        const th = theme ? asTheme(theme) : null;
+        let data = collect(), names;
+        Object.keys(data).forEach(k => { data[k] = slim(k, data[k]); });
+        if (th) data = pickTheme(data, th);
+        names = Object.keys(data).filter(k => k !== "scooter_undo").sort();
+        const suffix = th ? "-" + th.id : "";
         if (fmt === "json") {
             const o = {};
+            if (th) o._part = th.id;
             names.forEach(k => o[PREFIX + k] = data[k]);
-            return { text: JSON.stringify(o, null, 2), count: names.length, ext: "json", mime: "application/json" };
+            return { text: JSON.stringify(o, null, 2), count: names.length, ext: "json", mime: "application/json", suffix, theme: th };
         }
         const lines = ["# Копия данных «Учёт» " + today()];
+        if (th) lines.push("# ЧАСТЬ: " + th.id + " (" + th.name + ") — частичная копия: при импорте дополняет данные, ничего не удаляя");
         names.forEach(k => lines.push(k + " = " + py(data[k])));
-        return { text: lines.join("\n") + "\n", count: names.length, ext: "txt", mime: "text/plain" };
+        return { text: lines.join("\n") + "\n", count: names.length, ext: "txt", mime: "text/plain", suffix, theme: th };
+    }
+
+    // Импорт частичной копии: ключи из файла заменяются, остальные не трогаются; журнал операций сливается по номерам
+    // (операции из файла заменяют одноимённые, прочие остаются).
+    function mergeOps(cur, incoming) {
+        const byId = new Map();
+        (Array.isArray(cur) ? cur : []).forEach(o => { if (o && o.id !== undefined) byId.set(o.id, o); });
+        const extra = [];
+        (Array.isArray(incoming) ? incoming : []).forEach(o => { if (o && o.id !== undefined) byId.set(o.id, o); else extra.push(o); });
+        return Array.from(byId.values()).sort((a, b) => (a.id > b.id) - (a.id < b.id)).concat(extra);
     }
 
 
@@ -128,15 +200,16 @@
         if (g("kat_trat") || g("kat_dohodov")) out[PREFIX + "categories"] = { expense: g("kat_trat") || [], income: g("kat_dohodov") || [] };
         return out;
     }
-    // -> { data: {"uchot.v2.ключ": значение}, failed: [ключи, которые не разобрались], legacy }
+    // -> { data: {"uchot.v2.ключ": значение}, failed: [ключи, которые не разобрались], legacy, part: id темы или null }
     function parseBackup(text) {
         const t = String(text).trim();
         const legacy = t.includes("# >>> ДАННЫЕ НАЧАЛО");
+        const pm = t.match(/^# ЧАСТЬ:\s*([A-Za-z_]\w*)/m), part = pm ? pm[1] : null;
         const data = {}, failed = [];
         if (t.startsWith("{")) {
             const obj = JSON.parse(t);
             for (const k in obj) if (k.startsWith(PREFIX)) data[k] = obj[k];
-            return { data, failed, legacy: false };
+            return { data, failed, legacy: false, part: typeof obj._part === "string" ? obj._part : null };
         }
         t.split(/\r?\n/).forEach(line => {
             const m = line.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/);
@@ -144,7 +217,7 @@
             try { data[PREFIX + m[1]] = JSON.parse(pyToJson(m[2].trim())); }
             catch (e) { failed.push(m[1]); }
         });
-        return { data: legacy ? fromLegacy(data) : data, failed, legacy };
+        return { data: legacy ? fromLegacy(data) : data, failed, legacy, part };
     }
 
     // ===== Автокопия внутри телефона (IndexedDB): вторая копия на случай очистки localStorage =====
@@ -255,6 +328,9 @@
     const Backup = {
         format() { try { return localStorage.getItem("export_fmt") === "json" ? "json" : "py"; } catch (e) { return "py"; } },
         build,
+        themes: THEMES,
+        theme: themeById,
+        mergeOps,
 
         mark() { AppStorage.set("last_backup", new Date().toISOString()); },
         daysSince() {
@@ -265,29 +341,29 @@
         },
 
         // Скачать файл копии. Бросает Error, если данных нет.
-        download(fmt) {
-            const { text, count, ext, mime } = build(fmt || this.format());
-            if (!count) throw new Error("Нет данных для копии");
+        download(fmt, theme) {
+            const { text, count, ext, mime, suffix } = build(fmt || this.format(), theme);
+            if (!count) throw new Error(theme ? "По этой теме данных нет" : "Нет данных для копии");
             const url = URL.createObjectURL(new Blob([text], { type: mime + ";charset=utf-8" }));
             const a = document.createElement("a");
-            a.href = url; a.download = "uchot-backup-" + today() + "." + ext;
+            a.href = url; a.download = "uchot-backup" + suffix + "-" + today() + "." + ext;
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            this.mark();
+            if (!theme) this.mark();   // частичная копия не сбрасывает напоминание о полной
             return count;
         },
 
         // Скопировать копию данных в буфер. Возвращает { count, text }. Бросает Error, если данных нет или буфер недоступен
         // (текст в ошибке не теряется: err.text — его можно показать пользователю и скопировать вручную).
-        async copy(fmt) {
-            const { text, count } = build(fmt || this.format());
-            if (!count) throw new Error("Нет данных для копии");
+        async copy(fmt, theme) {
+            const { text, count } = build(fmt || this.format(), theme);
+            if (!count) throw new Error(theme ? "По этой теме данных нет" : "Нет данных для копии");
             if (!(await copyText(text))) {
                 const e = new Error("Буфер обмена недоступен. Текст показан ниже — выделите и скопируйте его вручную");
                 e.text = text; e.count = count;
                 throw e;
             }
-            this.mark();
+            if (!theme) this.mark();
             return { count, text };
         },
         copyText,
@@ -326,17 +402,17 @@
         realCount() { return realCount(collect()); },
 
         // «Поделиться»: системное меню телефона (Файлы, iCloud, почта, мессенджер). Нет такой возможности — скачивается файл.
-        async share(fmt) {
-            const { text, count, ext, mime } = build(fmt || this.format());
-            if (!count) throw new Error("Нет данных для копии");
-            const name = "uchot-backup-" + today() + "." + ext;
+        async share(fmt, theme) {
+            const { text, count, ext, mime, suffix } = build(fmt || this.format(), theme);
+            if (!count) throw new Error(theme ? "По этой теме данных нет" : "Нет данных для копии");
+            const name = "uchot-backup" + suffix + "-" + today() + "." + ext;
             let file = null;
             try { file = new File([text], name, { type: mime }); } catch (e) {}
             if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-                try { await navigator.share({ files: [file], title: "Копия «Учёт» " + today() }); this.mark(); return { shared: true, count }; }
+                try { await navigator.share({ files: [file], title: "Копия «Учёт»" + (theme ? " — " + build("py", theme).theme.name : "") + " " + today() }); if (!theme) this.mark(); return { shared: true, count }; }
                 catch (e) { if (e && e.name === "AbortError") return { shared: false, cancelled: true, count }; throw e; }
             }
-            this.download(fmt);
+            this.download(fmt, theme);
             return { shared: false, count };
         },
 
