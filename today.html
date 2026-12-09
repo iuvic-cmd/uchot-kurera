@@ -297,7 +297,7 @@ function qSubmit() {
       else if (qTip === "Трата") FinanceAPI.spend(p); else FinanceAPI.receive(p);
     }
     qClose(); render(); Notify.show("✅ Сохранено");
-  } catch (e) { $("q_e").textContent = typeof e === "string" ? e : e.message; }
+  } catch (e) { Sound.play("err");$("q_e").textContent = typeof e === "string" ? e : e.message; }
 }
 
 render();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uchot-v61';
+const CACHE_NAME = 'uchot-v62';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './js/lib/ui.js',
   './js/lib/notify.js',
   './sounds/tap.mp3',
+  './sounds/page.mp3',
   './sounds/flip.mp3',
   './sounds/done.mp3',
   './sounds/undo.mp3',

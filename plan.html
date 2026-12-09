@@ -719,7 +719,7 @@
     if (val && !t.done && potWalletName() && isPotFill(t, f.sec) && !t.potOp) { potAsk(f); return; }
     if (!val && t.potOp) {
       if (FinanceAPI.exists(t.potOp)) {
-        if (confirm("Снять отметку и отменить зачисление в кошелёк котла?")) { try { FinanceAPI.undo(t.potOp); } catch (e) { alert(e.message || String(e)); render(); return; } t.fact = 0; }
+        if (confirm("Снять отметку и отменить зачисление в кошелёк котла?")) { try { FinanceAPI.undo(t.potOp); } catch (e) { Sound.play("err"); alert(e.message || String(e)); render(); return; } t.fact = 0; }
       }
       delete t.potOp;
     }
@@ -1110,7 +1110,7 @@
     })));
   }
   function deleteMonth(k) {
-    if (k === curYm()) { alert("Текущий месяц удалить нельзя. Можно удалить его задачи."); return; }
+    if (k === curYm()) { Sound.play("err"); alert("Текущий месяц удалить нельзя. Можно удалить его задачи."); return; }
     if (!confirm(`Удалить «${monthLabel(k)}» со всеми делами?\nЭто нельзя отменить.`)) return;
     delete plans[k];
     refreshCarried();

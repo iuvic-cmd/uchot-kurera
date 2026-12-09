@@ -174,7 +174,7 @@ $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeSheet()});
 function ask(t,yes){$("sh").innerHTML=`<p>${esc(t)}</p><button class="bt pri" id="yes">Да</button><button class="bt" onclick="closeSheet()">Нет</button>`;$("ov").classList.add("on");$("yes").onclick=()=>{closeSheet();yes()}}
 function mm(t,it){$("sh").innerHTML=`<h2>${t}</h2>`+it.map((x,i)=>`<button class="bt${i?"":" pri"}" onclick="MM[${i}]()">${x[0]}</button>`).join("")+`<button class="bt" onclick="closeSheet()">Закрыть</button>`;MM=it.map(x=>x[1]);$("ov").classList.add("on")}
 function mini(t,fs,ok,hint){MF={fs,ok};$("sh").innerHTML=`<h2>${t}</h2>${hint?`<div class="mut">${hint}</div>`:""}`+fs.map(f=>f[2]?`<label>${f[1]}</label><select id="m_${f[0]}">${opt(f[2],f[3])}</select>`:`${f[5]?`<label>${f[1]}</label>`:""}<input id="m_${f[0]}" placeholder="${f[1]}" value="${esc(f[3]??"")}"${f[4]?' inputmode="decimal"':""}${f[5]?` type="${f[5]}"`:""}>`).join("")+`<div class="err" id="m_e"></div><button class="bt pri" onclick="miniOk()">Готово</button><button class="bt" onclick="closeSheet()">Отмена</button>`;$("ov").classList.add("on")}
-function miniOk(){const v={};MF.fs.forEach(f=>v[f[0]]=$("m_"+f[0]).value.trim());try{MF.ok(v);save();closeSheet();render();toast("Сохранено")}catch(e){$("m_e").textContent=typeof e==="string"?e:e.message}}
+function miniOk(){const v={};MF.fs.forEach(f=>v[f[0]]=$("m_"+f[0]).value.trim());try{MF.ok(v);save();closeSheet();render();toast("Сохранено")}catch(e){Sound.play("err");$("m_e").textContent=typeof e==="string"?e:e.message}}
 
 /* ---- форма быстрой операции ---- */
 /* ---- «В план месяца»: к какому месяцу плана отнести платёж (по умолчанию — по дате) ---- */
@@ -207,7 +207,7 @@ function submit(tip){
       FinanceAPI.cardBuy({date:dt,cardId:+$("f_w").value.slice(5),category:k,sub:$("f_p")?$("f_p").value:"",amount:s,note:n,pm:$("f_pm").value});load()}
     else addOp(tip,$("f_w").value,$("f_k").value,s,n,dt,$("f_pm").value,$("f_p")?$("f_p").value:"");
     closeSheet();render();toast("Сохранено")
-  }catch(e){$("f_e").textContent=typeof e==="string"?e:e.message}}
+  }catch(e){Sound.play("err");$("f_e").textContent=typeof e==="string"?e:e.message}}
 
 /* ---- операции ---- */
 function row(z){
