@@ -90,7 +90,9 @@
   <!-- Экспорт -->
   <div class="card">
     <h3>📤 Экспорт данных</h3>
-    <p class="hint">Полная копия всех данных приложения (учёт, финансы, скутер, план, настройки, PIN). Выберите формат.</p>
+    <p class="hint">Выберите, что выгрузить: <b>всё сразу</b> (полная копия для восстановления) или одну тему — короткий файл, например только скутер или только долги. Затем формат.</p>
+    <div class="theme-seg" id="topicSeg" style="grid-template-columns: repeat(2, 1fr); gap:6px; margin-bottom:6px;"></div>
+    <p class="hint" id="topicHint" style="margin-top:0;"></p>
     <div class="theme-seg" id="fmtSeg" style="grid-template-columns: repeat(2, 1fr);">
       <button data-fmt="py" onclick="setFmt('py')">🐍 Текст<br>(Python)</button>
       <button data-fmt="json" onclick="setFmt('json')">{ }<br>JSON</button>
@@ -106,7 +108,7 @@
   <!-- Импорт -->
   <div class="card">
     <h3>📥 Импорт данных</h3>
-    <p class="hint">Вставьте текст копии (Python-формат, JSON или старая копия из «Финансов») или выберите файл. Формат определяется сам. Существующие данные с теми же ключами будут заменены. Перед импортом автоматически делается снимок.</p>
+    <p class="hint">Вставьте текст копии (Python-формат, JSON или старая копия из «Финансов») или выберите файл. Формат определяется сам. Существующие данные с теми же ключами будут заменены; файл-тема (частичная копия) только дополняет, ничего не удаляя. Перед импортом автоматически делается снимок.</p>
     <textarea id="importBox" placeholder="Вставь копию данных сюда"></textarea>
     <button class="btn-save" onclick="importFromText()">📥 Импортировать</button>
 
@@ -232,6 +234,24 @@
   // --- Экспорт / импорт: Python-текст и JSON (сборка копии — в backup.js) ---
   let exportFmt = "py";
   try { exportFmt = localStorage.getItem("export_fmt") === "json" ? "json" : "py"; } catch (e) {}
+  // Тема экспорта: "" — всё, иначе id темы из Backup.themes
+  let exportTopic = "";
+  try { exportTopic = localStorage.getItem("export_topic") || ""; } catch (e) {}
+  if (exportTopic && !Backup.theme(exportTopic)) exportTopic = "";
+  function setTopic(id) {
+    exportTopic = id || "";
+    try { localStorage.setItem("export_topic", exportTopic); } catch (e) {}
+    refreshTopic();
+    document.getElementById("exportBox").style.display = "none";
+    setExportStatus("");
+  }
+  function refreshTopic() {
+    const seg = document.getElementById("topicSeg");
+    const items = [{ id: "", icon: "📦", name: "Всё сразу", hint: "полная копия всех данных (для восстановления)" }].concat(Backup.themes);
+    seg.innerHTML = items.map(t => `<button data-topic="${t.id}" class="${t.id === exportTopic ? "on" : ""}" onclick="setTopic('${t.id}')">${t.icon} ${t.name}</button>`).join("");
+    const cur = items.find(t => t.id === exportTopic) || items[0];
+    document.getElementById("topicHint").textContent = cur.hint + (cur.id ? ". Файл темы — частичная копия: при импорте он дополняет данные, ничего не удаляя." : ".");
+  }
   function setFmt(f) {
     exportFmt = f;
     try { localStorage.setItem("export_fmt", f); } catch (e) {}
@@ -242,6 +262,7 @@
     document.querySelectorAll("#fmtSeg button").forEach(b => b.classList.toggle("on", b.dataset.fmt === exportFmt));
   }
   refreshFmt();
+  refreshTopic();
 
   // Разбор копии (Python-текст, JSON, старый формат «Финансов») — в backup.js
   const parseBackup = t => Backup.parse(t);
@@ -250,16 +271,21 @@
     const text = document.getElementById("importBox").value.trim();
     if (!text) return Notify.error("Вставь данные");
     try {
-      const { data, failed, legacy } = parseBackup(text);
+      const { data, failed, legacy, part } = parseBackup(text);
       const keys = Object.keys(data);
       if (!keys.length) return Notify.error("В данных нет ключей приложения");
-      if (!confirm(`Заменить текущие данные? Будет записано ключей: ${keys.length}.`)) return;
+      const th = part ? Backup.theme(part) : null;
+      if (part) {
+        // Частичная копия (файл темы): заменяем только ключи из файла, операции сливаем по номерам, остальное не трогаем
+        if (!confirm(`Это частичная копия «${th ? th.name : part}». Ключей: ${keys.length}. Данные из файла заменят одноимённые, остальное останется как есть. Продолжить?`)) return;
+      } else if (!confirm(`Заменить текущие данные? Будет записано ключей: ${keys.length}.`)) return;
       if (!Backup.ensureSnapshot()) return;
       // «Заменить»: сначала убираем ключи приложения, которых нет в копии (кроме снимка).
       // Копия «Финансов» старого формата содержит только часть данных — её дописываем поверх.
-      if (!legacy) {
+      if (!legacy && !part) {
         AppStorage.keys().forEach(n => { if (!/^(snap_|backup_)/.test(n) && !((PREFIX + n) in data)) AppStorage.remove(n); });
       }
+      if (part && (PREFIX + "ops") in data) data[PREFIX + "ops"] = Backup.mergeOps(AppStorage.get("ops", []), data[PREFIX + "ops"]);
       keys.forEach(k => localStorage.setItem(k, JSON.stringify(data[k])));
       const warn = failed.length ? ` Не разобрано: ${failed.join(", ")}.` : "";
       document.getElementById("importStatus").textContent = `Импортировано ключей: ${keys.length}.${warn}`;
@@ -355,21 +381,21 @@
   }
   function showExport() {
     try {
-      const { text, count } = Backup.build(exportFmt);
-      if (!count) return Notify.error("Нет данных для копии");
+      const { text, count } = Backup.build(exportFmt, exportTopic || null);
+      if (!count) return Notify.error(exportTopic ? "По этой теме данных нет" : "Нет данных для копии");
       revealExport(text);
       setExportStatus(`Ключей: ${count}. Текст можно выделить и скопировать вручную.`);
     } catch (e) { Notify.error("Не удалось: " + (e && e.message || e)); setExportStatus("Ошибка: " + (e && e.message || e)); }
   }
   async function copyExport() {
     try {
-      const r = await Backup.copy(exportFmt);
+      const r = await Backup.copy(exportFmt, exportTopic || null);
       setExportStatus(`Скопировано в буфер обмена. Ключей: ${r.count}.`);
       Notify.show("✅ Скопировано в буфер");
     } catch (e) {
       // Буфер недоступен — показываем текст, чтобы экспорт всё равно можно было сделать
       if (e && e.text) revealExport(e.text);
-      else { try { const b = Backup.build(exportFmt); if (b.count) revealExport(b.text); } catch (e2) {} }
+      else { try { const b = Backup.build(exportFmt, exportTopic || null); if (b.count) revealExport(b.text); } catch (e2) {} }
       const msg = (e && e.message) || String(e);
       setExportStatus(msg);
       Notify.error("Не удалось скопировать: " + msg);
@@ -377,7 +403,7 @@
   }
   function downloadExport() {
     try {
-      const n = Backup.download(exportFmt);
+      const n = Backup.download(exportFmt, exportTopic || null);
       setExportStatus(`Файл скачан. Ключей: ${n}.`);
       Notify.show("✅ Файл скачан");
     } catch (e) {
@@ -390,7 +416,7 @@
   // --- Отправить копию ---
   async function shareExport() {
     try {
-      const r = await Backup.share(exportFmt);
+      const r = await Backup.share(exportFmt, exportTopic || null);
       if (r.cancelled) return;
       setExportStatus(r.shared ? `Копия отправлена. Ключей: ${r.count}.` : `Меню «Поделиться» недоступно, файл скачан. Ключей: ${r.count}.`);
       Notify.show(r.shared ? "✅ Копия отправлена" : "✅ Файл скачан");
