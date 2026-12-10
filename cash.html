@@ -17,6 +17,10 @@
 
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 24px; }
     .action-grid .btn { padding: 14px; font-size: 14px; }
+    .btn-wash { background: #14b8a6; grid-column: 1 / -1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip { border: 1px solid var(--border); background: var(--bg, transparent); color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .more-btn { width: 100%; background: none; border: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 12px 0; cursor: pointer; }
 
     details.acc { margin-bottom: 12px; }
     details.acc > summary {
@@ -98,6 +102,7 @@
   <div class="action-grid">
     <button class="btn btn-green" onclick="toggleMileageForm()"><span>📏</span> Пробег за день</button>
     <button class="btn btn-primary" onclick="toggleFuelForm()"><span>⛽</span> Заправка</button>
+    <button class="btn btn-wash" onclick="toggleWashForm()"><span>🧼</span> Мойка</button>
   </div>
 
   <div id="fuelBox"></div>
@@ -135,6 +140,22 @@
     </div>
   </div>
 
+  <!-- Форма мойки -->
+  <div id="washFormContainer" style="display: none;">
+    <div class="box" style="border: 2px solid #14b8a6;">
+      <h3 style="margin-bottom: 12px; font-size: 16px;">🧼 Новая мойка</h3>
+      <div class="chips" id="washChips"></div>
+      <div class="input-row">
+        <div><label>Сумма</label><input type="number" id="w_sum" class="form-control" placeholder="0" inputmode="decimal"></div>
+        <div><label>Дата</label><input type="date" id="w_date" class="form-control"></div>
+      </div>
+      <div style="margin-bottom: 12px;"><label>Кошелёк</label><select id="w_wall" class="form-control"></select></div>
+      <div style="margin-bottom: 12px;"><label>Заметка (необязательно)</label><input type="text" id="w_note" class="form-control" placeholder="Например: кузов + сушка"></div>
+      <button class="save-btn" onclick="saveWash()">💾 СОХРАНИТЬ</button>
+      <button class="cancel-btn" onclick="toggleWashForm()">Отмена</button>
+    </div>
+  </div>
+
   <!-- Настройки скутера -->
   <details class="acc" id="acc_setup">
     <summary><div><div>⚙ Покупка и пробег</div><div id="setupStatus" style="font-size:12px;font-weight:400;color:var(--text-dim);margin-top:4px"></div></div></summary>
@@ -166,6 +187,10 @@
 
   <div class="section-title">📏 Журнал пробега</div>
   <div class="svc-list" id="mileageJournal"></div>
+
+  <div class="section-title">🧼 Мойка</div>
+  <div class="svc-summary" id="washSummary"></div>
+  <div class="svc-list" id="washList"></div>
 
   <div class="section-title">⛽ История заправок</div>
   <div class="history-list" id="globalHistory" style="background: var(--panel); padding: 0 16px; border-radius: 16px; border: 1px solid var(--border); margin-top:0"></div>
@@ -260,6 +285,12 @@
           fuels.splice(i, 1);
           State.setFuel(fuels);
         }
+        break;
+      }
+      case "wash": if (FinanceAPI.exists(it.id)) FinanceAPI.undo(it.id); break;
+      case "restoreWash": {
+        const e = it.entry;
+        payAgain(e, { date: e.date, amount: e.amount, category: e.cat, note: e.note, ref: { t: "wash", id: newId() } });
         break;
       }
       case "setup": saveScooterData(it.prev); break;
@@ -397,7 +428,7 @@
       const opId = FinanceAPI.cardBuy({ date: a.date, cardId: c.id, category: a.category, amount: a.amount, note: a.note, ref: a.ref });
       return { opId, wallet: c.nazvanie, cardId: c.id };
     }
-    return { opId: FinanceAPI.spend({ date: a.date, wallet: sel, amount: a.amount, category: a.category, note: a.note, ref: a.ref }), wallet: sel };
+    return { opId: FinanceAPI.spend({ date: a.date, wallet: sel, amount: a.amount, category: a.category, note: a.note, ref: a.ref, addCategory: a.addCategory }), wallet: sel };
   }
   // Повторная оплата при отмене удаления: по записи (карта или кошелёк)
   function payAgain(e, a) {
@@ -649,6 +680,7 @@
       $("noScooterWallets").style.display = "block";
     }
     $("f_wall").innerHTML = walletSelectHtml();
+    { const prev = $("w_wall").value; $("w_wall").innerHTML = walletSelectHtml(); if (prev) $("w_wall").value = prev; }
 
     // Верхние карточки
     const since = Math.max(sc.currentKm - sc.startKm, 0);
@@ -751,6 +783,7 @@
 
     renderServiceHistory();
     renderFuelBox(sc);
+    renderWash();
     renderUndo();
 
     // Журнал пробега (последние 15 записей)
@@ -769,6 +802,82 @@
     let historyHtml = "";
     fuels.map((f, i) => ({ f, i })).slice(-8).reverse().forEach(({ f, i }) => historyHtml += `<div class="history-item"><span>⛽ ${fmtDate(f.date)}</span><span><b>${money(fuelSum(f))} лей</b> (${(+f.liters || 0).toFixed(2)} л) <button class="del-btn" onclick="deleteFuel(${i})">🗑</button></span></div>`);
     $("globalHistory").innerHTML = historyHtml || `<div class="history-item">Нет записей</div>`;
+  }
+
+  // ---------- Мойка ----------
+  // История мойки — это сами траты категории «Скутер: Мойка» из журнала операций: отдельно ничего не хранится,
+  // поэтому прежние мойки, записанные в «Финансах», видны здесь автоматически, а новые видны в «Финансах» и отчётах.
+  const isWashOp = o => !!o && /Скутер/.test(o.kat || "") && /мойк/i.test(o.kat || "") && (o.tip === "Трата" || (o.tip === "Кредитка" && o.napr === "покупка"));
+  function washCat() {
+    const known = State.getOps().filter(isWashOp).map(o => o.kat);
+    if (known.length) return known[known.length - 1];
+    const cats = (State.getCategories() || {}).expense || [];
+    return cats.find(c => /Скутер/.test(c) && /мойк/i.test(c)) || "Скутер: Мойка";
+  }
+  function washOps() {
+    return State.getOps().filter(isWashOp).map(o => ({
+      id: o.id, cat: o.kat, date: String(o.data || "").slice(0, 10), amount: Math.abs(+o.summa || 0),
+      wallet: o.koshel || "", cardId: o.tip === "Кредитка" ? o.cid : null, note: o.zametka || ""
+    })).sort((a, b) => b.date.localeCompare(a.date) || ((+b.id || 0) - (+a.id || 0)));
+  }
+  let washAll = false;
+  const gapDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  function toggleWashForm() {
+    const c = $("washFormContainer");
+    c.style.display = c.style.display === "none" ? "block" : "none";
+    if (c.style.display === "block") {
+      $("w_date").value = today(); $("w_date").max = today();
+      const amounts = [...new Set(washOps().map(x => x.amount))].slice(0, 4);
+      $("washChips").innerHTML = amounts.map(a => `<button type="button" class="chip" onclick="$('w_sum').value='${a}'">${money(a)} лей</button>`).join("");
+      $("w_sum").focus();
+    }
+  }
+  function saveWash() {
+    if (!guardAction("saveWash")) return;
+    try {
+      const amount = UI.num($("w_sum").value), date = $("w_date").value || today(), wallet = $("w_wall").value, note = $("w_note").value.trim();
+      if (!wallet) throw new Error("Кошелёк не выбран");
+      if (!(amount > 0)) throw new Error("Укажите сумму мойки");
+      if (date > today()) throw new Error("Дата мойки не может быть в будущем");
+      const pay = payFrom(wallet, { date, amount, category: washCat(), note, ref: { t: "wash", id: newId() }, addCategory: true });
+      pushUndo({ t: "wash", id: pay.opId, label: `мойка ${money(amount)} лей` });
+      $("w_sum").value = ""; $("w_note").value = "";
+      toggleWashForm(); render();
+      Notify.show(pay.cardId != null ? `✅ Мойка ${money(amount)} лей записана на кредитку` : `✅ Мойка: списано ${money(amount)} лей`);
+    } catch (e) { Notify.error(e.message); }
+  }
+  function deleteWash(id) {
+    const w = washOps().find(x => String(x.id) === String(id));
+    if (!w) return;
+    if (!confirm(`Удалить мойку ${fmtDate(w.date)} на ${money(w.amount)} лей?\nСумма вернётся на «${w.wallet}».`)) return;
+    try { FinanceAPI.undo(w.id); } catch (e) { Notify.error(e.message); return; }
+    pushUndo({ t: "restoreWash", label: `удалена мойка ${fmtDate(w.date)} (${money(w.amount)} лей)`, entry: w });
+    render();
+    Notify.show("🗑 Мойка удалена (можно отменить)");
+  }
+  function toggleWashAll() { washAll = !washAll; renderWash(); }
+  function renderWash() {
+    const list = washOps(), t = today(), ym = t.slice(0, 7);
+    const sum = a => UI.r2(a.reduce((s, x) => s + x.amount, 0));
+    if (!list.length) {
+      $("washSummary").innerHTML = `<div class="empty-note" style="padding:4px 0">Моек пока нет. Нажмите «🧼 Мойка» — запись попадёт и в «Финансы».</div>`;
+      $("washList").innerHTML = ""; $("washList").style.display = "none"; return;
+    }
+    $("washList").style.display = "";
+    const mon = list.filter(x => x.date.startsWith(ym)), yr = list.filter(x => x.date.startsWith(ym.slice(0, 4)));
+    const days = [...new Set(list.map(x => x.date))].sort(), gaps = days.slice(1).map((d, i) => gapDays(days[i], d));
+    const avgGap = gaps.length ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : null;
+    const ago = gapDays(list[0].date, t);
+    $("washSummary").innerHTML =
+      `Последняя: <b>${fmtDate(list[0].date)}</b> (${ago <= 0 ? "сегодня" : ago + " дн. назад"})<br>` +
+      `В этом месяце: <b>${mon.length}</b> · ${money(sum(mon))} лей<br>` +
+      `В этом году: <b>${yr.length}</b> · ${money(sum(yr))} лей<br>` +
+      `Всего: <b>${list.length}</b> · ${money(sum(list))} лей · в среднем ${money(sum(list) / list.length)} лей` +
+      (avgGap != null ? `<br>Моете в среднем раз в <b>${avgGap}</b> дн.` : "");
+    const shown = washAll ? list : list.slice(0, 10);
+    $("washList").innerHTML = shown.map(x => `<div class="svc-row"><div><b>🧼 ${fmtDate(x.date)}</b><div class="svc-sub">${esc(x.wallet)}${x.note ? " · " + esc(x.note) : ""}</div></div>
+      <div class="svc-right"><b>${money(x.amount)} лей</b><button class="del-btn" onclick="deleteWash('${esc(String(x.id))}')">🗑</button></div></div>`).join("")
+      + (list.length > 10 ? `<button class="more-btn" onclick="toggleWashAll()">${washAll ? "Свернуть" : "Показать все (" + list.length + ")"}</button>` : "");
   }
 
   function toggleFuelForm() {
