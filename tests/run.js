@@ -949,6 +949,62 @@ test("текст и CSV: ключевые цифры, BOM, десятичная 
     assert.ok(e2.run("Report.yearCsv(Report.yearReport(2026))").includes('"А;""Б""";7'));
 });
 
+// ---------- Валюты, связь со «Скутером», взнос котла ----------
+console.log("Валюты и связи");
+function curEnv() {
+    const e = load("2026-12-10"), AS = e.win.AppStorage;
+    AS.set("valyuty", { "USD кошелёк": "USD" }); AS.set("kursy", { USD: 17.5 });
+    AS.set("wallets", { "Наличные": 1000, "USD кошелёк": 500 });
+    return e;
+}
+test("opEdit не переносит трату на кошелёк другой валюты", () => {
+    const e = curEnv(), api = e.win.FinanceAPI, St = e.win.State;
+    const id = api.spend({ wallet: "Наличные", amount: 100, category: "Еда" });
+    assert.throws(() => api.opEdit({ id, category: "Еда", amount: 100, wallet: "USD кошелёк" }), /другой валюте/);
+    near(St.getWallets()["Наличные"], 900); near(St.getWallets()["USD кошелёк"], 500);
+});
+test("payCredit / payLombard / goalMove отказывают для кошелька не в леях", () => {
+    const e = curEnv(), api = e.win.FinanceAPI, AS = e.win.AppStorage;
+    AS.set("kredity", [{ id: 1, nazvanie: "К", plat: 100, ostatok: 5000, stavka: 10, den: 5, koshel: "Наличные" }]);
+    AS.set("lombard", [{ id: 1, nazvanie: "Л", summa: 1000, ostatok: 1000 }]);
+    AS.set("celi", { "Цель": { cel: 1000, nakopleno: 0, koshel: "Наличные" } });
+    assert.throws(() => api.payCredit({ creditId: 1, wallet: "USD кошелёк", amount: 15 }), /в леях/);
+    assert.throws(() => api.payLombard({ wallet: "USD кошелёк", amount: 15 }), /в леях/);
+    assert.throws(() => api.goalMove({ goal: "Цель", inn: true, wallet: "USD кошелёк", amount: 15 }), /в леях/);
+    near(e.win.State.getWallets()["USD кошелёк"], 500);
+});
+test("отмена траты на топливо в «Финансах» убирает и заправку в «Скутере»", () => {
+    const e = curEnv(), api = e.win.FinanceAPI, AS = e.win.AppStorage, St = e.win.State;
+    const opId = api.spend({ wallet: "Наличные", amount: 200, category: "Топливо (Скутер)", ref: { t: "fuel", id: "f1" } });
+    AS.set("scooter_fuel", [{ id: "f1", date: "2026-12-10", liters: 7, price: 28.5, total: 200, wallet: "Наличные", opId }]);
+    api.undo(opId);
+    assert.strictEqual(St.getFuel().length, 0); near(St.getWallets()["Наличные"], 1000);
+});
+test("отмена траты по обслуживанию убирает строку истории", () => {
+    const e = curEnv(), api = e.win.FinanceAPI, AS = e.win.AppStorage;
+    const opId = api.spend({ wallet: "Наличные", amount: 90, category: "Скутер: Масло", ref: { t: "comp", id: "oil", hid: "h1" } });
+    AS.set("comp_oil", { lastKm: 100, lastDate: "2026-12-10", intervalKm: 3000, history: [{ hid: "h1", km: 100, date: "2026-12-10", cost: 90, opId }] });
+    api.undo(opId);
+    const d = AS.get("comp_oil", null); assert.strictEqual(d.history.length, 0); assert.strictEqual(d.lastKm, 0);
+});
+test("Integrity: перевод между валютами, платёж в не-леях и трата-сирота ловятся", () => {
+    const e = curEnv(), AS = e.win.AppStorage;
+    AS.set("ops", [
+        { id: 1, data: "2026-12-10 10:00", tip: "Перевод", summa: 10, koshel: "Наличные", kuda: "USD кошелёк" },
+        { id: 2, data: "2026-12-10 10:00", tip: "Кредит", napr: "платёж", summa: 15, koshel: "USD кошелёк", kat: "К" },
+        { id: 3, data: "2026-12-10 10:00", tip: "Трата", summa: 200, koshel: "Наличные", kat: "Топливо (Скутер)", ref: { t: "fuel", id: "нет" } }]);
+    AS.set("scooter_fuel", []);
+    const codes = e.run("Integrity.check().issues.map(i=>i.code)");
+    ["cur-transfer", "cur-mdl", "ref-orphan"].forEach(c => assert.ok(codes.includes(c), "нет " + c + " в " + codes));
+});
+test("взнос в котёл не попадает в доходы месяца", () => {
+    const e = curEnv(), api = e.win.FinanceAPI;
+    api.receive({ wallet: "Наличные", amount: 800, category: "Перевод для коммунальных", addCategory: true });
+    api.receive({ wallet: "Наличные", amount: 50, category: "Подработка" });
+    api.receive({ wallet: "Наличные", amount: 700, category: "Перевод для комунальных", addCategory: true });
+    near(e.run("Calc.month('2026-12').income"), 50);
+});
+
 Promise.all(pending).then(() => {
     console.log("\n" + passed + " passed, " + failed + " failed");
     process.exit(failed ? 1 : 0);
