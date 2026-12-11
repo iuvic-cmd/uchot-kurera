@@ -75,6 +75,7 @@ label{font-size:13px;color:var(--text-dim);display:block;margin-top:6px}
 <script>Schema.run();</script>
 <script src="js/domain/selectors.js"></script>
 <script src="js/domain/finance-api.js"></script>
+<script src="js/domain/integrity.js"></script>
 
 <script>
 try{Theme.init()}catch(e){}
@@ -119,7 +120,7 @@ function save(){
   BASE=c;
 }
 
-let tab="sect",q="",lim=40,RP="m",MF=null,MM=[];
+let tab="sect",q="",lim=40,RP="m",MF=null,MM=[],hw="",hp="all",hq="";
 const $=id=>document.getElementById(id);
 const esc=UI.esc;
 const SY={MDL:"лей",USD:"$",EUR:"€"};
@@ -232,7 +233,7 @@ function editOp(id){const z=ops().find(x=>x.id===id),L=z.tip==="Трата"?S.ka
 
 /* ---- навигация ---- */
 function innerNav(){
-  const sub=["bud","debt","cred","cards","rep","goal","reg","asset","cat","wal"];
+  const sub=["bud","debt","cred","cards","rep","goal","reg","asset","cat","wal","whist"];
   const on=sub.includes(tab)?"sect":tab==="hist"?"home":tab;
   const T=[["home","🏠 Главная"],["sect","🗂 Разделы"]];
   return `<div class="inner-nav">${T.map(([k,l])=>`<button class="${on===k?"on":""}" onclick="go('${k}')">${l}</button>`).join("")}</div>`}
@@ -246,7 +247,7 @@ function home(){
   const last=byDate().slice(0,5).map(row).join("")||'<div class="mut">Пока нет операций</div>';
   return innerNav()+
   `<div class="card"><div class="mut">Всего в кошельках</div><h1>${fmt(tot)} лей</h1>${S.kartki.length?(()=>{const cd=r2(S.kartki.reduce((a,c)=>a+(+c.dolg||0),0));return `<div class="mut">Долг по кредиткам <b class="r">−${fmt(cd)}</b> · с учётом долга <b class="${tot-cd<0?"r":""}">${tot-cd<0?"−":""}${fmt(Math.abs(tot-cd))}</b></div>`})():""}<div class="two"><div><div class="mut">Доходы за месяц</div><b class="g">+${fmt(inc)}</b></div><div><div class="mut">Траты за месяц</div><b class="r">-${fmt(sp)}</b></div></div></div>
-  <div class="card"><h2>Кошельки</h2>${ws.map(w=>`<div class="row" onclick="go('wal')"><span>${esc(w)} <span class="mut">${esc(cur(w))}</span></span><b>${fmt(S.kohelki[w])} ${esc(sym(w))}</b></div>`).join("")}</div>
+  <div class="card"><h2>Кошельки</h2>${ws.map(w=>`<div class="row" onclick="go('wal')"><span>${esc(w)} <span class="mut">${esc(cur(w))}</span></span><b>${fmt(S.kohelki[w])} ${esc(sym(w))}</b></div>`).join("")}<button class="bt" style="margin-top:8px" onclick="openWH(-1)">📜 История кошелька</button></div>
   <div class="card"><h2>Последние операции</h2>${last}<button class="bt pri" style="margin-top:10px" onclick="go('hist')">🕘 Вся история</button></div>`}
 
 /* ---- история ---- */
@@ -259,15 +260,43 @@ function hist(){
 function wal(){
   const cs=[...new Set(W().map(cur).concat(Object.keys(S.kursy)))].filter(c=>c!=="MDL");
   return innerNav()+back("Кошельки")+
-  `<div class="card"><h2>Кошельки · нажми для действий</h2>${W().map((w,i)=>`<div class="row" onclick="walMenu(${i})"><span>✎ ${esc(w)} <span class="mut">${esc(cur(w))}</span></span><b>${fmt(S.kohelki[w])} ${esc(sym(w))}</b></div>`).join("")}${S.kartki.length?`<div class="mut" style="margin:12px 0 2px">💳 Кредитные карты · не входят в общий итог</div>`+S.kartki.map(c=>{const bl=r2(c.limit-c.dolg);return `<div class="row" onclick="go('cards')"><span>💳 ${esc(c.nazvanie)} <span class="mut">долг ${fmt(c.dolg)}</span></span><b class="${bl<0?"r":""}">${bl<0?"−":""}${fmt(Math.abs(bl))} лей</b></div>`}).join(""):""}</div>
+  `<div class="card"><h2>Кошельки · нажми для действий</h2><button class="bt pri" style="margin-bottom:8px" onclick="openWH(-1)">📜 История кошелька</button>${W().map((w,i)=>`<div class="row" onclick="walMenu(${i})"><span>✎ ${esc(w)} <span class="mut">${esc(cur(w))}</span></span><b>${fmt(S.kohelki[w])} ${esc(sym(w))}</b></div>`).join("")}${S.kartki.length?`<div class="mut" style="margin:12px 0 2px">💳 Кредитные карты · не входят в общий итог</div>`+S.kartki.map(c=>{const bl=r2(c.limit-c.dolg);return `<div class="row" onclick="go('cards')"><span>💳 ${esc(c.nazvanie)} <span class="mut">долг ${fmt(c.dolg)}</span></span><b class="${bl<0?"r":""}">${bl<0?"−":""}${fmt(Math.abs(bl))} лей</b></div>`}).join(""):""}</div>
   ${cs.length?`<div class="card"><h2>Курсы к лею</h2>${cs.map(c=>`<label>1 ${esc(c)} =</label><input inputmode="decimal" value="${S.kursy[c]||""}" onchange="setRate('${esc(c)}',this.value)">`).join("")}</div>`:""}
   <div class="card"><h2>Новый кошелёк</h2><input id="nw" placeholder="Название"><select id="nc"><option>MDL</option><option>USD</option><option>EUR</option></select><input id="nr" inputmode="decimal" placeholder="Курс к лею (для USD/EUR)"><button class="bt pri" onclick="addW()">Добавить</button></div>`}
 function setRate(c,v){try{FinanceAPI.rateSet(c,v);load();render();toast("Курс сохранён")}catch(e){err(e)}}
 function addW(){try{FinanceAPI.walletAdd({name:$("nw").value,currency:$("nc").value,rate:num($("nr").value)});load();render();toast("Кошелёк добавлен")}catch(e){err(e)}}
-function walMenu(i){const w=W()[i];mm(`${esc(w)}: ${fmt(S.kohelki[w])} ${esc(sym(w))}`,[["⚖️ Корректировка баланса",()=>corr(i)],["✏️ Переименовать",()=>ren(i)],["🗑 Удалить",()=>delW(i)]])}
+function walMenu(i){const w=W()[i];mm(`${esc(w)}: ${fmt(S.kohelki[w])} ${esc(sym(w))}`,[["📜 История кошелька",()=>{closeSheet();openWH(i)}],["⚖️ Корректировка баланса",()=>corr(i)],["✏️ Переименовать",()=>ren(i)],["🗑 Удалить",()=>delW(i)]])}
 function corr(i){const w=W()[i];mini("Корректировка: "+esc(w),[["r","Реальный остаток ("+sym(w)+")",null,S.kohelki[w],1],["n","Заметка"]],v=>{FinanceAPI.adjust({wallet:w,actual:v.r,note:v.n});load()},"Сейчас в учёте: "+fmt(S.kohelki[w]))}
 function ren(i){const w=W()[i];mini("Переименовать",[["n","Название",null,w]],v=>{FinanceAPI.walletRename(w,v.n);load()})}
 function delW(i){const w=W()[i];ask("Удалить кошелёк «"+w+"»?",()=>{try{FinanceAPI.walletRemove(w);load();render()}catch(e){err(e)}})}
+
+/* ---- история кошелька ---- */
+function openWH(i){if(i>=0)hw=W()[i];hq="";lim=40;go("whist")}
+function wPeriod(z){const d=String(z.data||""),n=nowS();
+  if(hp==="month")return d.startsWith(n.slice(0,7));
+  if(hp==="prev"){let y=+n.slice(0,4),m=+n.slice(5,7)-1;if(!m){m=12;y--}return d.startsWith(y+"-"+String(m).padStart(2,"0"))}
+  if(hp==="year")return d.startsWith(n.slice(0,4));
+  return true}
+function whist(){
+  const ws=W();
+  if(!ws.length)return innerNav()+back("История кошелька","wal")+'<div class="mut">Кошельков нет</div>';
+  if(!(hw in S.kohelki))hw=ws[0];
+  const t=hq.toLowerCase(),sy=esc(sym(hw));let bal=+S.kohelki[hw]||0;const all=[];
+  byDate().forEach(z=>{const mv=Integrity.moves(z).filter(x=>x[0]===hw);if(!mv.length)return;
+    const d=r2(mv.reduce((a,x)=>a+x[1],0));all.push({z,d,b:r2(bal)});bal=r2(bal-d)});
+  const list=all.filter(e=>wPeriod(e.z)&&(!t||[e.z.kat,e.z.pod,e.z.koshel,e.z.kuda,e.z.zametka,e.z.tip,e.z.data].join(" ").toLowerCase().includes(t)));
+  let inc=0,out=0;list.forEach(e=>{if(e.d>0)inc+=e.d;else out-=e.d});
+  const PL=[["all","Всё время"],["month","Этот месяц"],["prev","Прошлый месяц"],["year","Этот год"]];
+  const rw=e=>{const z=e.z,w=z.koshel||"",ttl=z.kat?z.kat+(z.pod?" › "+z.pod:""):(z.kuda?w+" → "+z.kuda:z.tip),c=e.d>0?"g":e.d<0?"r":"";
+    return `<div class="row" onclick="opMenu(${z.id})"><div>${esc(ttl)}<div class="mut">${esc((z.data||"").slice(0,16))} · ${esc(z.tip)}${z.zametka?" · "+esc(z.zametka):""}</div></div><div style="text-align:right"><b class="${c}">${e.d>0?"+":e.d<0?"−":""}${fmt(Math.abs(e.d))} ${sy}</b><div class="mut">${fmt(e.b)} ${sy}</div></div></div>`};
+  return innerNav()+back("История кошелька","wal")+
+  `<div class="card"><label>Кошелёк</label><select onchange="hw=W()[this.value];lim=40;render()">${ws.map((w,i)=>`<option value="${i}"${w===hw?" selected":""}>${esc(w)} · ${esc(cur(w))}</option>`).join("")}</select>
+  <label>Период</label><select onchange="hp=this.value;lim=40;render()">${PL.map(p=>`<option value="${p[0]}"${p[0]===hp?" selected":""}>${p[1]}</option>`).join("")}</select>
+  <div class="mut" style="margin-top:8px">Сейчас на кошельке</div><h1>${fmt(S.kohelki[hw])} ${sy}</h1>
+  <div class="two"><div><div class="mut">Пришло</div><b class="g">+${fmt(inc)}</b></div><div><div class="mut">Ушло</div><b class="r">−${fmt(out)}</b></div></div></div>
+  <input placeholder="Поиск" value="${esc(hq)}" oninput="hq=this.value;lim=40;render(1)">
+  <div class="card" style="margin-top:8px">${list.slice(0,lim).map(rw).join("")||'<div class="mut">Операций нет</div>'}</div>${list.length>lim?'<button class="bt" onclick="lim+=40;render()">Показать ещё</button>':""}
+  <div class="mut">Справа под суммой — остаток кошелька после операции. Нажми на операцию, чтобы изменить или отменить.</div>`}
 
 /* ---- разделы и «ещё» ---- */
 function sect(){
@@ -482,7 +511,7 @@ function cardMenu(id){const c=S.kartki.find(x=>x.id===id);
 
 /* ---- рендер ---- */
 function render(keep){
-  const map={home,hist,wal,sect,bud,debt,rep,cred,goal,asset,cat,reg,cards};
+  const map={home,hist,wal,whist,sect,bud,debt,rep,cred,goal,asset,cat,reg,cards};
   const f=keep&&document.activeElement&&document.activeElement.tagName==="INPUT";
   $("app").innerHTML=(map[tab]||home)();
   if(f){const i=$("app").querySelector("input");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}}
