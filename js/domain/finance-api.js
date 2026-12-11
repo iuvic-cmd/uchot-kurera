@@ -96,6 +96,8 @@
         // Ошибки — Error с понятным текстом. Всё пишется в хранилище; страница после вызова перечитывает данные.
         _ym() { return stamp(null).slice(0, 7); },
         _pos(x) { x = UI.r2(UI.num(x)); if (!(x > 0)) throw new Error("Сумма должна быть больше нуля"); return x; },
+        // Платежи по кредиту/ломбарду и цели — в леях: кошелёк в другой валюте списал бы эти же цифры в USD/EUR
+        _mdlWallet(w, what) { if (walletCur(w) !== "MDL") throw new Error((what || "Эта операция") + " — только с кошелька в леях"); },
         _wallets(w) { const ws = State.getWallets(); if (ws[w] === undefined) throw new Error("Кошелёк не найден"); return ws; },
         _rec(tip, s, w, o) {
             const z = Object.assign({ data: stamp(o && o.date), tip, summa: s, koshel: w }, o);
@@ -209,7 +211,7 @@
             let s = this._pos(amount);
             const ks = AppStorage.get("kredity", []) || [], k = ks.find(x => x.id === creditId);
             if (!k) throw new Error("Кредит не найден");
-            const ws = this._wallets(wallet);
+            const ws = this._wallets(wallet); this._mdlWallet(wallet, "Платёж по кредиту");
             const pr = Math.min(s, UI.r2(k.ostatok * k.stavka / 1200)), os = UI.r2(Math.min(k.ostatok, s - pr));
             s = UI.r2(pr + os);
             if (ws[wallet] < s) throw new Error("Недостаточно средств");
@@ -230,7 +232,7 @@
             const tot = UI.r2(LO().reduce((a, b) => a + b.ostatok, 0));
             let s = this._pos(amount);
             if (!only) s = Math.min(s, UI.r2(st.due + tot));
-            const ws = this._wallets(wallet);
+            const ws = this._wallets(wallet); this._mdlWallet(wallet, "Платёж по ломбарду");
             if (ws[wallet] < s) throw new Error("Недостаточно средств");
             const pi = { proc_ym: I.proc_ym || "", proc_sum: +I.proc_sum || 0 };
             const pr = only ? s : Math.min(s, st.due); let rest = UI.r2(s - pr); const det = [];
@@ -276,7 +278,7 @@
         goalMove({ date, goal, inn, wallet, amount }) {
             const s = this._pos(amount), celi = AppStorage.get("celi", {}) || {}, g = celi[goal];
             if (!g) throw new Error("Цель не найдена");
-            const ws = this._wallets(wallet);
+            const ws = this._wallets(wallet); this._mdlWallet(wallet, "Накопления на цель");
             if (inn) {
                 if (ws[wallet] < s) throw new Error("Недостаточно средств");
                 ws[wallet] = UI.r2(ws[wallet] - s); g.nakopleno = UI.r2(g.nakopleno + s);
@@ -289,6 +291,29 @@
         },
 
         // --- Откаты: кредит, ломбард, долг, цель, конвертация ---
+        // Операции из «Скутера» (ref.t: fuel / comp / off) имеют собственную запись: заправку или строку истории обслуживания.
+        // Отмена такой траты в «Финансах» убирает и её — иначе в «Скутере» остаётся запись без денег (расходы 0, а fuelCost есть).
+        _srcLabel(op) {
+            const t = op && op.ref && op.ref.t;
+            return t === "fuel" ? "заправку в «Скутере»" : t === "comp" ? "запись обслуживания в «Скутере»" : t === "off" ? "официальный платёж в «Скутере»" : "";
+        },
+        _dropSource(op) {
+            const r = op && op.ref; if (!r) return;
+            const same = h => h && (String(h.opId) === String(op.id) || (r.hid != null && h.hid === r.hid));
+            if (r.t === "fuel") {
+                const fuels = State.getFuel() || [], rest = fuels.filter(f => !(String(f.opId) === String(op.id) || (r.id != null && f.id === r.id)));
+                if (rest.length !== fuels.length) State.setFuel(rest);
+            } else if (r.t === "comp" || r.t === "off") {
+                const comp = r.t === "comp", data = comp ? State.getComponent(r.id) : State.getOfficial(r.id), h = (data && data.history) || [];
+                const rest = h.filter(x => !same(x));
+                if (rest.length === h.length) return;
+                data.history = rest;
+                if (global.Scooter && Scooter.recalcLast) Scooter.recalcLast(r.t, data);
+                else { const last = rest.slice().sort((a, b) => comp ? (+a.km || 0) - (+b.km || 0) : String(a.date).localeCompare(String(b.date))).pop();
+                    if (comp) { data.lastKm = last ? +last.km : 0; data.lastDate = last ? last.date : ""; } else { data.lastDate = last ? last.date : ""; data.nextDate = last ? last.nextDate : ""; data.cost = last ? +last.cost || 0 : 0; } }
+                if (comp) State.setComponent(r.id, data); else State.setOfficial(r.id, data);
+            }
+        },
         _op(opId) { const ops = State.getOps(), z = ops.find(x => String(x.id) === String(opId)); return { ops, z }; },
         _drop(ops, z) { ops.splice(ops.indexOf(z), 1); State.setOps(ops); },
         undoCredit(opId) {
@@ -406,6 +431,7 @@
             ops.splice(idx, 1);
             State.setOps(ops);
             State.setWallets(wallets);
+            try { this._dropSource(op); } catch (e) { /* деньги уже возвращены; запись «Скутера» можно удалить там */ }
             return true;
         },
 
@@ -713,6 +739,7 @@
             const ws = State.getWallets();
             if (ws[wallet] === undefined) throw new Error("Кошелёк не найден");
             if (ws[z.koshel] === undefined) throw new Error("Кошелёк из этой операции удалён");
+            if (walletCur(wallet) !== walletCur(z.koshel)) throw new Error("Нельзя перенести операцию на кошелёк в другой валюте (" + walletCur(z.koshel) + " → " + walletCur(wallet) + "): сумма изменится. Удалите операцию и внесите заново");
             const sg = z.tip === "Трата" ? -1 : 1;
             ws[z.koshel] = UI.r2(ws[z.koshel] - sg * z.summa);
             ws[wallet] = UI.r2(ws[wallet] + sg * amount);

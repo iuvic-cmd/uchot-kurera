@@ -105,6 +105,32 @@
         const lost = (AppStorage.get("scooter_fuel", []) || []).filter(f => f && f.opId != null && !FinanceAPI.exists(f.opId)).length;
         if (lost) add("info", "fuel-link", "Заправки, у которых нет операции списания", lost + " шт. Деньги за них могли не списаться или были отменены вручную.");
 
+        // 9. Валюты: платежи по кредиту/ломбарду/цели и переводы без конвертации не должны уходить в кошельки другой валюты
+        {
+            const vl = AppStorage.get("valyuty", {}) || {}, cur = w => vl[w] || "MDL";
+            const inMdl = o => ["Кредит", "Ломбард", "Цель"].includes(o.tip) || (o.tip === "Кредитка" && (o.napr === "платёж" || o.napr === "снятие"));
+            const badMdl = ops.filter(o => inMdl(o) && o.koshel in wallets && cur(o.koshel) !== "MDL");
+            if (badMdl.length) add("error", "cur-mdl", "Платежи по кредитам, карте, ломбарду или цели списаны с кошелька в другой валюте",
+                badMdl.length + " шт., например id " + badMdl.slice(0, 5).map(o => o.id).join(", ") + ". Сумма в лей, а списана в «" + cur(badMdl[0].koshel) + "».");
+            const badTr = ops.filter(o => o.tip === "Перевод" && o.koshel in wallets && o.kuda in wallets && cur(o.koshel) !== cur(o.kuda));
+            if (badTr.length) add("error", "cur-transfer", "Перевод между кошельками разных валют без конвертации",
+                badTr.length + " шт., например id " + badTr.slice(0, 5).map(o => o.id).join(", ") + ". Цифра перенеслась как есть: " + cur(badTr[0].koshel) + " → " + cur(badTr[0].kuda) + ".");
+            const noBase = ops.filter(o => ["Трата", "Доход"].includes(o.tip) && o.koshel in wallets && cur(o.koshel) !== "MDL" && !(num(o.baz) > 0));
+            if (noBase.length) add("warn", "cur-base", "Траты и доходы в валюте без пересчёта в лей",
+                noBase.length + " шт., например id " + noBase.slice(0, 5).map(o => o.id).join(", ") + ". Они не попадут в итоги месяца в лей (не задан курс?).");
+        }
+
+        // 10. Обратная связь: операция «из Скутера» (топливо, обслуживание) должна иметь свою запись в «Скутере»
+        {
+            const fuels = AppStorage.get("scooter_fuel", []) || [];
+            const hasFuel = o => fuels.some(f => f && (String(f.opId) === String(o.id) || (o.ref.id != null && f.id === o.ref.id)));
+            const hist = (k, id) => { const d = AppStorage.get((k === "comp" ? "comp_" : "official_") + id, null); return (d && d.history) || []; };
+            const hasHist = o => hist(o.ref.t, o.ref.id).some(h => h && (String(h.opId) === String(o.id) || (o.ref.hid != null && h.hid === o.ref.hid)));
+            const orph = ops.filter(o => o.tip === "Трата" && o.ref && ((o.ref.t === "fuel" && !hasFuel(o)) || ((o.ref.t === "comp" || o.ref.t === "off") && !hasHist(o))));
+            if (orph.length) add("warn", "ref-orphan", "Траты из «Скутера» без записи в «Скутере»",
+                orph.length + " шт., например id " + orph.slice(0, 5).map(o => o.id + " (" + o.ref.t + ", " + fmt(o.summa) + ")").join("; ") + ". Деньги списаны, а заправки или обслуживания в «Скутере» нет: расход не виден там.");
+        }
+
         const order = { error: 0, warn: 1, info: 2 };
         issues.sort((a, b) => order[a.level] - order[b.level]);
         return {
