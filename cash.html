@@ -511,7 +511,7 @@
     if (!h) return null;
     let refunded = false;
     if (refundOp && h.opId != null && +h.cost > 0) {
-      try { FinanceAPI.undo(h.opId); refunded = true; } catch (e) { Notify.error(e.message); }
+      try { FinanceAPI.undo(h.opId); refunded = true; } catch (e) { Notify.error(e.message + " Запись не удалена."); return null; }
     }
     data.history.splice(idx, 1);
     recalcLast(kind, data);
@@ -526,6 +526,7 @@
     const refund = FinanceAPI.exists(h.opId) && +h.cost > 0 && confirm(`Отменить списание ${money(h.cost)} лей с «${h.wallet || ""}»?`);
     const r = removeServiceCore(kind, id, idx, refund);
     const title = (kind === "comp" ? COMPONENTS : OFFICIALS).find(x => x.id === id).title;
+    if (!r) { render(); return; }
     if (r) pushUndo({ t: "restoreSvc", kind, id, entry: r.entry, refunded: r.refunded, category: `Скутер: ${title}`, label: `удалена запись «${title}» ${fmtDate(r.entry.date)}` });
     render();
     Notify.show("🗑 Запись удалена (можно отменить)");
@@ -912,7 +913,7 @@
     if (!confirm(`Удалить заправку ${fmtDate(f.date)} на ${money(fuelSum(f))} лей?`)) return;
     let refunded = false;
     if (FinanceAPI.exists(f.opId) && confirm(`Отменить списание ${money(fuelSum(f))} лей с «${f.wallet || ""}»?`)) {
-      try { FinanceAPI.undo(f.opId); refunded = true; } catch (e) { Notify.error(e.message); }
+      try { FinanceAPI.undo(f.opId); refunded = true; } catch (e) { Notify.error(e.message + " Заправка не удалена."); return; }
     }
     fuels.splice(i, 1);
     State.setFuel(fuels);

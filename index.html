@@ -614,8 +614,15 @@ function saveSalary(){
     const date=$("salDate").value||getLocalDateStr(),extra=$("salNote").value.trim();
     const base=`Зарплата за ${MONTHS[salMonth.getMonth()]} ${salMonth.getFullYear()} (${P.from}–${P.to})`;
     // Сначала карта, потом наличные
-    if(card>0)FinanceAPI.receive({date,wallet:wc,amount:card,category:"Зарплата",note:base+", карта"+(extra?" · "+extra:""),ref:{t:"salary",ym,p,kind:"card"},addCategory:true});
-    if(cash>0)FinanceAPI.receive({date,wallet:wn,amount:cash,category:"Зарплата",note:base+", наличные"+(extra?" · "+extra:""),ref:{t:"salary",ym,p,kind:"cash"},addCategory:true});
+    // Запись атомарна: если вторая часть (наличные) не записалась, первая (карта) откатывается, а не остаётся «половиной» получения
+    const made=[];
+    try{
+      if(card>0)made.push(FinanceAPI.receive({date,wallet:wc,amount:card,category:"Зарплата",note:base+", карта"+(extra?" · "+extra:""),ref:{t:"salary",ym,p,kind:"card"},addCategory:true}));
+      if(cash>0)made.push(FinanceAPI.receive({date,wallet:wn,amount:cash,category:"Зарплата",note:base+", наличные"+(extra?" · "+extra:""),ref:{t:"salary",ym,p,kind:"cash"},addCategory:true}));
+    }catch(err){
+      let undone=0;made.forEach(id=>{try{if(FinanceAPI.undo(id))undone++}catch(e2){}});
+      throw new Error(err.message+(made.length?(undone===made.length?" Ничего не записано.":" Часть записи не удалось откатить: проверьте получения."):""));
+    }
     const fin=$("salFinal").checked;
     if(fin)Calc.setSalaryPeriodClosed(ym,p,true);
     $("salCard").value="";$("salCash").value="";$("salNote").value="";$("salFinal").checked=false;$("salDate").value=getLocalDateStr();salPeriodTouched=false;
@@ -659,7 +666,7 @@ function deleteSalary(id){
       if(r&&r.p)Calc.setSalaryPeriodClosed(r.ym,r.p,false);
       renderSalary();Notify.show("🗑 Получение удалено")
     }
-    catch(e){Notify.error(e.message)}
+    catch(e){Notify.error(/меньше этой суммы/.test(e.message)?"Нельзя удалить: эти деньги уже потрачены, на кошельке меньше суммы получения. Пополните кошелёк или переведите на него деньги и повторите.":e.message)}
   });
 }
 

@@ -167,7 +167,7 @@ function render() {
   const net = UI.r2(earn + inc - exp);        // баланс дня = заказы + доходы − расходы (как «Чистый доход» в «Отчётах»)
   const opRows = dayOps.map(({ o, n }) => {
     const tm = String(o.data || "").slice(11, 16);
-    const sub = [tm && tm !== "00:00" ? tm : "", o.koshel || "", o.zametka || "", o.pm ? "📋 " + o.pm : "", n.kind === "income" && !Calc.isIncome(n) ? "не в балансе — учтена по заказам" : ""].filter(Boolean).map(esc).join(" · ");
+    const sub = [tm && tm !== "00:00" ? tm : "", o.koshel || "", o.zametka || "", o.pm ? "📋 " + o.pm : "", n.kind === "income" && !Calc.isIncome(n) ? (/зарплата/i.test(n.cat || "") ? "не в балансе — учтена по заказам" : "деньги котла — не ваш доход") : ""].filter(Boolean).map(esc).join(" · ");
     const isInc = n.kind === "income";
     return row("fin.html", (isInc ? "🟢 " : "🔴 ") + esc(n.cat || (isInc ? "Доход" : "Расход")) + (n.sub ? " › " + esc(n.sub) : ""), sub,
       `<span class="${isInc ? "ok" : "bad"}">${isInc ? "+" : "−"}${fmt(n.amount)}</span>`);

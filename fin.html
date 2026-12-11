@@ -219,7 +219,7 @@ function row(z){
 function opMenu(id){const z=ops().find(x=>x.id===id),it=[];if(!z)return;
   if(z.tip==="Трата"||z.tip==="Доход")it.push(["✏️ Изменить",()=>editOp(id)]);
   if(z.tip==="Кредитка"&&z.napr==="покупка")it.push(["✏️ Категория / подкатегория",()=>editCardOp(id)]);
-  if(["Трата","Доход","Перевод","Корректировка"].includes(z.tip))it.push(["↩️ Отменить операцию",()=>ask("Отменить эту операцию?",()=>undo(id))]);
+  if(["Трата","Доход","Перевод","Корректировка"].includes(z.tip))it.push(["↩️ Отменить операцию",()=>ask(FinanceAPI._srcLabel(z)?"Отменить трату? Вместе с ней будет удалена "+FinanceAPI._srcLabel(z):"Отменить эту операцию?",()=>undo(id))]);
   if(z.tip==="Кредитка")it.push(["↩️ Отменить операцию",()=>ask("Отменить эту операцию?",()=>undoCard(id))]);
   if(["Кредит","Ломбард","Долг","Цель","Конвертация"].includes(z.tip))it.push(["↩️ Отменить операцию",()=>ask("Отменить эту операцию? Деньги и остаток вернутся.",()=>undo(id))]);
   it.push(["📋 В план месяца…",()=>planMonth(id)]);
@@ -228,7 +228,7 @@ function editCardOp(id){const z=ops().find(x=>x.id===id),L=S.kat_trat.includes(z
   mini("Покупка по карте",[["k","Категория",L,z.kat],["p","Подкатегория",[NP].concat(subsOf("expense",z.kat)),z.pod||NP],["n","Заметка",null,z.zametka||""]],v=>{FinanceAPI.cardOpEdit({id,category:v.k,sub:v.p===NP?"":v.p,note:v.n});load()},"Сумма и долг по карте не меняются.");
   $("m_k").onchange=()=>{$("m_p").innerHTML=opt([NP].concat(subsOf("expense",$("m_k").value)),NP)}}
 function editOp(id){const z=ops().find(x=>x.id===id),L=z.tip==="Трата"?S.kat_trat:S.kat_dohodov,kind=kindOfTip(z.tip),NP="— без подкатегории —";
-  mini("Изменить",[["k","Категория",L.includes(z.kat)?L:L.concat(z.kat),z.kat],["p","Подкатегория",[NP].concat(subsOf(kind,z.kat)),z.pod||NP],["s","Сумма",null,z.summa,1],["d","Дата",null,(z.data||"").slice(0,10),0,"date"],["w","Кошелёк",W(),z.koshel],["n","Заметка",null,z.zametka||""]],v=>{FinanceAPI.opEdit({id,category:v.k,sub:v.p===NP?"":v.p,amount:v.s,date:v.d,wallet:v.w,note:v.n});load()});
+  mini("Изменить",[["k","Категория",L.includes(z.kat)?L:L.concat(z.kat),z.kat],["p","Подкатегория",[NP].concat(subsOf(kind,z.kat)),z.pod||NP],["s","Сумма",null,z.summa,1],["d","Дата",null,(z.data||"").slice(0,10),0,"date"],["w","Кошелёк (той же валюты: "+cur(z.koshel)+")",W().filter(w=>cur(w)===cur(z.koshel)),z.koshel],["n","Заметка",null,z.zametka||""]],v=>{FinanceAPI.opEdit({id,category:v.k,sub:v.p===NP?"":v.p,amount:v.s,date:v.d,wallet:v.w,note:v.n});load()});
   $("m_k").onchange=()=>{$("m_p").innerHTML=opt([NP].concat(subsOf(kind,$("m_k").value)),NP)}}
 
 /* ---- навигация ---- */
