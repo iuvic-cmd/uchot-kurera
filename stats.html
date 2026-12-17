@@ -226,7 +226,9 @@
     <div class="stat-grid">
       <div class="stat-item"><span class="stat-label">⛽ Топливо (лей)</span><span class="stat-val" id="statFuelCost">0</span></div>
       <div class="stat-item"><span class="stat-label">🧼 Мойка (лей)</span><span class="stat-val" id="statWashCost">0</span></div>
+        <div class="stat-item"><span class="stat-label">🅿️ Парковка (лей)</span><span class="stat-val" id="statParkCost">0</span></div>
       <div class="stat-item"><span class="stat-label">🔧 ТО и расходники (лей)</span><span class="stat-val" id="statServiceCost">0</span></div>
+        <div class="stat-item"><span class="stat-label">💸 Скутер на 1 заказ (лей)</span><span class="stat-val" id="statPerOrder">—</span></div>
       <div class="stat-item blue"><span class="stat-label">🛵 Всего на скутер (лей)</span><span class="stat-val" id="statScooterTotal">0</span></div>
       <div class="stat-item"><span class="stat-label">⛽ Цена литра (ср.)</span><span class="stat-val" id="statPrice">0</span></div>
       <div class="stat-item"><span class="stat-label" id="statKmLabel">🛵 Пробег</span><span class="stat-val" id="statKm">0</span></div>
@@ -354,7 +356,9 @@
     <div class="stat-grid">
       <div class="stat-item"><span class="stat-label">⛽ Топливо (лей)</span><span class="stat-val" id="yFuel">0</span></div>
       <div class="stat-item"><span class="stat-label">🧼 Мойка (лей)</span><span class="stat-val" id="yWash">0</span></div>
+        <div class="stat-item"><span class="stat-label">🅿️ Парковка (лей)</span><span class="stat-val" id="yPark">0</span></div>
       <div class="stat-item"><span class="stat-label">🔧 ТО и расходники (лей)</span><span class="stat-val" id="yServ">0</span></div>
+        <div class="stat-item"><span class="stat-label">💸 Скутер на 1 заказ (лей)</span><span class="stat-val" id="yPerOrder">—</span></div>
       <div class="stat-item blue"><span class="stat-label">🛵 Всего на скутер</span><span class="stat-val" id="yScoot">0</span></div>
       <div class="stat-item"><span class="stat-label">🛵 Пробег, км</span><span class="stat-val" id="yKm">0</span></div>
       <div class="stat-item"><span class="stat-label">💰 Стоимость 1 км</span><span class="stat-val" id="yCostKm">—</span></div>
@@ -583,7 +587,7 @@
 
     // === 2. Итоги месяца (все цифры — из общего слоя Calc) ===
     const M = Calc.month(prefix);
-    const { salary, totalOrders, workDays, nightSum, apSum, expenses, income, net, fuelCost, maintCost, washCost, serviceCost, fuels } = M;
+    const { salary, totalOrders, workDays, nightSum, apSum, expenses, income, net, fuelCost, maintCost, washCost, parkCost, serviceCost, fuels } = M;
     const monthKeys = M.dayKeys, monthExp = M.expenseOps;
 
     setText("statSalary", fmt(salary));
@@ -599,7 +603,8 @@
       : jn.kind === "partial" ? `ℹ Расходы и доходы учтены с ${fmtDate(jn.firstEver)} — раньше записей нет, итоги неполные.` : "";
     setText("statNote", note);
     setText("statFuelCost", fmt(fuelCost));
-    setText("statWashCost", fmt(washCost));
+    setText("statWashCost", fmt(washCost)); setText("statParkCost", fmt(parkCost));
+    setText("statPerOrder", totalOrders > 0 ? (Math.round((fuelCost + maintCost) / totalOrders * 100) / 100).toFixed(2) : "—");
     setText("statServiceCost", fmt(serviceCost));
     setText("statScooterTotal", fmt(fuelCost + maintCost));
 
@@ -742,7 +747,7 @@
       R.months.map(m => `<tr class="go${m.active ? "" : " zero"}" onclick="openMonth('${m.ym}')"><td>${MONTHS_SHORT[m.mo - 1]}</td><td>${fmt(m.M.income)}</td><td>${fmt(m.M.salaryTax)}</td><td class="${cls(m.M.netAfterTax)}"><b>${fmt(m.M.netAfterTax)}</b></td></tr>`).join("") +
       `<tr class="sum"><td>Итого</td><td>${fmt(T.income)}</td><td>${fmt(T.tax)}</td><td class="${cls(T.netAfterTax)}">${fmt(T.netAfterTax)}</td></tr>`;
 
-    setText("yFuel", fmt(T.fuelCost)); setText("yWash", fmt(T.washCost)); setText("yServ", fmt(T.serviceCost));
+    setText("yFuel", fmt(T.fuelCost)); setText("yWash", fmt(T.washCost)); setText("yPark", fmt(T.parkCost)); setText("yPerOrder", T.totalOrders > 0 ? (Math.round((T.fuelCost + T.maintCost) / T.totalOrders * 100) / 100).toFixed(2) : "—"); setText("yServ", fmt(T.serviceCost));
     setText("yScoot", fmt(T.fuelCost + T.maintCost)); setText("yKm", R.km > 0 ? fmt(Math.round(R.km)) : "—");
     setText("yCostKm", R.km > 0 ? fmt(R.costKm) : "—"); setText("yKpd", E.kpd.toFixed(1) + "%"); setText("yProfit", fmt(E.workNet));
 
