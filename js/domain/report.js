@@ -149,7 +149,7 @@
             salary: sum(M => M.salary), income: sum(M => M.income), expenses: sum(M => M.expenses), net: sum(M => M.net),
             netAfterTax: sum(M => M.netAfterTax), tax: sum(M => M.salaryTax), received: sum(M => M.salaryReceived), due: sum(M => M.salaryDue),
             totalOrders: sum(M => M.totalOrders), workDays: sum(M => M.workDays), nightSum: sum(M => M.nightSum), apSum: sum(M => M.apSum),
-            fuelCost: sum(M => M.fuelCost), maintCost: sum(M => M.maintCost), washCost: sum(M => M.washCost), serviceCost: sum(M => M.serviceCost)
+            fuelCost: sum(M => M.fuelCost), maintCost: sum(M => M.maintCost), washCost: sum(M => M.washCost), parkCost: sum(M => M.parkCost), serviceCost: sum(M => M.serviceCost)
         };
         const km = r2(C.kmDeltas().filter(d => String(d.date).startsWith(ys)).reduce((t, d) => t + num(d.km), 0));
         const liters = r2(months.reduce((t, x) => t + x.M.fuels.reduce((a, f) => a + num(f.liters), 0), 0));
@@ -196,7 +196,7 @@
         S.periods.forEach(p => L.push(`• ${p.from}–${p.to}: начислено ${f(p.accrued)}, получено ${f(p.received)}` + (p.tax > 0 ? `, налог ${f(p.tax)}` : p.due > 0 ? `, осталось ${f(p.due)}` : "")));
         L.push("", "📦 Работа", `• Заказов: ${M.totalOrders} (🌙 ${M.nightSum} · 📦 ${M.apSum})`, `• Рабочих дней: ${M.workDays}`,
             `• В день: ${f(E.avgDay)} лей · за заказ: ${f(E.avgOrder)} лей`, "");
-        L.push("🛵 Скутер", `• Топливо: ${f(M.fuelCost)} лей`, `• Мойка: ${f(M.washCost)} лей · ТО и расходники: ${f(M.serviceCost)} лей`,
+        L.push("🛵 Скутер", `• Топливо: ${f(M.fuelCost)} лей`, `• Мойка: ${f(M.washCost)} лей · Парковка: ${f(M.parkCost)} лей · ТО и расходники: ${f(M.serviceCost)} лей`,`• Скутер на 1 заказ: ${M.totalOrders > 0 ? ((M.fuelCost + M.maintCost) / M.totalOrders).toFixed(2) : "—"} лей`,
             `• КПД: ${E.kpd.toFixed(1)}% · прибыль: ${f(E.workNet)} лей (${f(E.netPerDay)} лей в день)`);
         if (SC.kmIsMonthly) L.push(`• Пробег: ${f(SC.km)} км · расход ${SC.cons.toFixed(2)} л/100 км · 1 км = ${f(SC.costKm)} лей`);
         if (R.cats.list.length) { L.push("", "🗂 Расходы по категориям"); R.cats.list.forEach(([c, v]) => L.push(`• ${c}: ${f(v)}`)); L.push(`Итого: ${f(R.cats.total)} лей`); }
@@ -214,7 +214,7 @@
             `• В день: ${f(E.avgDay)} лей · за заказ: ${f(E.avgOrder)} лей`);
         if (R.best) L.push(`• Лучший месяц: ${R.best.name.toLowerCase()} — ${f(R.best.M.salary)} лей`);
         if (R.worst) L.push(`• Слабый месяц: ${R.worst.name.toLowerCase()} — ${f(R.worst.M.salary)} лей`);
-        L.push("", "🛵 Скутер", `• Топливо: ${f(T.fuelCost)} лей · мойка: ${f(T.washCost)} · ТО: ${f(T.serviceCost)}`, `• КПД: ${E.kpd.toFixed(1)}% · прибыль: ${f(E.workNet)} лей`);
+        L.push("", "🛵 Скутер", `• Топливо: ${f(T.fuelCost)} лей · мойка: ${f(T.washCost)} · парковка: ${f(T.parkCost)} · ТО: ${f(T.serviceCost)}`, `• КПД: ${E.kpd.toFixed(1)}% · прибыль: ${f(E.workNet)} лей`);
         if (R.km > 0) L.push(`• Пробег: ${f(R.km)} км · 1 км = ${f(R.costKm)} лей`);
         L.push("", "🗓 По месяцам (заработано / расходы / чистый)");
         R.months.filter(x => x.active).forEach(x => L.push(`• ${x.name}: ${f(x.M.salary)} / ${f(x.M.expenses)} / ${f(x.M.net)}`));
@@ -230,7 +230,7 @@
             ["Заработано", M.salary], ["Прочие доходы", M.income], ["Расходы", M.expenses], ["Чистый доход", M.net], ["Налог с зарплаты", M.salaryTax],
             ["Чистый после налога", M.netAfterTax], ["Зарплата получена", M.salaryReceived], ["К получению", M.salaryDue],
             ["Заказов", M.totalOrders], ["Ночных", M.nightSum], ["Единых", M.apSum], ["Рабочих дней", M.workDays], ["В день", E.avgDay], ["За заказ", E.avgOrder],
-            ["Топливо", M.fuelCost], ["Мойка", M.washCost], ["ТО и расходники", M.serviceCost], ["КПД, %", E.kpd], ["Прибыль", E.workNet], ["Пробег, км", SC.kmIsMonthly ? SC.km : 0], [],
+            ["Топливо", M.fuelCost], ["Мойка", M.washCost], ["Парковка", M.parkCost], ["ТО и расходники", M.serviceCost], ["КПД, %", E.kpd], ["Прибыль", E.workNet], ["Пробег, км", SC.kmIsMonthly ? SC.km : 0], [],
             ["Период зарплаты", "Начислено", "Получено", "Налог", "Осталось"]];
         S.periods.forEach(p => rows.push([p.from + "–" + p.to, p.accrued, p.received, p.tax, p.due]));
         rows.push([], ["Расходы по категориям", "Сумма"]); R.cats.list.forEach(([c, v]) => rows.push([c, v]));
@@ -238,7 +238,7 @@
         return toCsv(rows);
     }
     function yearCsv(R) {
-        const rows = [["Отчёт за год", R.year], [], ["Месяц", "Заработано", "Прочие доходы", "Расходы", "Чистый", "Налог", "Чистый после налога", "Заказов", "Рабочих дней", "Топливо", "Скутер (мойка, ТО)"]];
+        const rows = [["Отчёт за год", R.year], [], ["Месяц", "Заработано", "Прочие доходы", "Расходы", "Чистый", "Налог", "Чистый после налога", "Заказов", "Рабочих дней", "Топливо", "Скутер (мойка, парковка, ТО)"]];
         R.months.forEach(x => rows.push([x.name, x.M.salary, x.M.income, x.M.expenses, x.M.net, x.M.salaryTax, x.M.netAfterTax, x.M.totalOrders, x.M.workDays, x.M.fuelCost, x.M.maintCost]));
         const T = R.T;
         rows.push(["ИТОГО", T.salary, T.income, T.expenses, T.net, T.tax, T.netAfterTax, T.totalOrders, T.workDays, T.fuelCost, T.maintCost]);

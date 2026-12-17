@@ -112,11 +112,12 @@
         const scooterNonFuel = expenseOps.filter(o => catHas(o, "Скутер") && !catHas(o, "Топливо"));
         const maintCost = sumAbs(scooterNonFuel);
         const washCost = sumAbs(scooterNonFuel.filter(o => /мойк/i.test(String(o.cat || ""))));
+        const parkCost = sumAbs(scooterNonFuel.filter(o => /парков/i.test(String(o.cat || ""))));
         const sr = salary(ym);
         return {
             ym, dayKeys, salary: sal, totalOrders: orders, workDays, nightSum: night, apSum: ap,
             expenseOps, incomeOps, expenses, income, net: sal + income - expenses,
-            fuels, fuelCost, maintCost, washCost, serviceCost: maintCost - washCost,
+            fuels, fuelCost, maintCost, washCost, parkCost, serviceCost: maintCost - washCost - parkCost,
             salaryReceived: sr.received, salaryDue: sr.due, salaryTax: sr.tax,
             netAfterTax: sal + income - expenses - sr.tax
         };
