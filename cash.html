@@ -18,6 +18,7 @@
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 24px; }
     .action-grid .btn { padding: 14px; font-size: 14px; }
     .btn-wash { background: #14b8a6; grid-column: 1 / -1; }
+    .btn-park { background: #6366f1; grid-column: 1 / -1; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .chip { border: 1px solid var(--border); background: var(--bg, transparent); color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .more-btn { width: 100%; background: none; border: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 12px 0; cursor: pointer; }
@@ -103,6 +104,7 @@
     <button class="btn btn-green" onclick="toggleMileageForm()"><span>📏</span> Пробег за день</button>
     <button class="btn btn-primary" onclick="toggleFuelForm()"><span>⛽</span> Заправка</button>
     <button class="btn btn-wash" onclick="toggleWashForm()"><span>🧼</span> Мойка</button>
+    <button class="btn btn-park" onclick="toggleParkForm()"><span>🅿️</span> Парковка</button>
   </div>
 
   <div id="fuelBox"></div>
@@ -156,6 +158,22 @@
     </div>
   </div>
 
+  <!-- Форма парковки -->
+  <div id="parkFormContainer" style="display: none;">
+    <div class="box" style="border: 2px solid #6366f1;">
+      <h3 style="margin-bottom: 12px; font-size: 16px;">🅿️ Новая парковка</h3>
+      <div class="chips" id="parkChips"></div>
+      <div class="input-row">
+        <div><label>Сумма</label><input type="number" id="p_sum" class="form-control" placeholder="0" inputmode="decimal"></div>
+        <div><label>Дата</label><input type="date" id="p_date" class="form-control"></div>
+      </div>
+      <div style="margin-bottom: 12px;"><label>Кошелёк</label><select id="p_wall" class="form-control"></select></div>
+      <div style="margin-bottom: 12px;"><label>Заметка (необязательно)</label><input type="text" id="p_note" class="form-control" placeholder="Например: у ресторана"></div>
+      <button class="save-btn" onclick="savePark()">💾 СОХРАНИТЬ</button>
+      <button class="cancel-btn" onclick="toggleParkForm()">Отмена</button>
+    </div>
+  </div>
+
   <!-- Настройки скутера -->
   <details class="acc" id="acc_setup">
     <summary><div><div>⚙ Покупка и пробег</div><div id="setupStatus" style="font-size:12px;font-weight:400;color:var(--text-dim);margin-top:4px"></div></div></summary>
@@ -191,6 +209,10 @@
   <div class="section-title">🧼 Мойка</div>
   <div class="svc-summary" id="washSummary"></div>
   <div class="svc-list" id="washList"></div>
+
+      <div class="section-title">🅿️ Парковка</div>
+  <div class="svc-summary" id="parkSummary"></div>
+  <div class="svc-list" id="parkList"></div>
 
   <div class="section-title">⛽ История заправок</div>
   <div class="history-list" id="globalHistory" style="background: var(--panel); padding: 0 16px; border-radius: 16px; border: 1px solid var(--border); margin-top:0"></div>
@@ -291,6 +313,12 @@
       case "restoreWash": {
         const e = it.entry;
         payAgain(e, { date: e.date, amount: e.amount, category: e.cat, note: e.note, ref: { t: "wash", id: newId() } });
+        break;
+      }
+      case "park": if (FinanceAPI.exists(it.id)) FinanceAPI.undo(it.id); break;
+      case "restorePark": {
+        const e = it.entry;
+        payAgain(e, { date: e.date, amount: e.amount, category: e.cat, note: e.note, ref: { t: "park", id: newId() } });
         break;
       }
       case "setup": saveScooterData(it.prev); break;
@@ -785,6 +813,7 @@
     renderServiceHistory();
     renderFuelBox(sc);
     renderWash();
+    renderPark();
     renderUndo();
 
     // Журнал пробега (последние 15 записей)
@@ -879,6 +908,81 @@
     $("washList").innerHTML = shown.map(x => `<div class="svc-row"><div><b>🧼 ${fmtDate(x.date)}</b><div class="svc-sub">${esc(x.wallet)}${x.note ? " · " + esc(x.note) : ""}</div></div>
       <div class="svc-right"><b>${money(x.amount)} лей</b><button class="del-btn" onclick="deleteWash('${esc(String(x.id))}')">🗑</button></div></div>`).join("")
       + (list.length > 10 ? `<button class="more-btn" onclick="toggleWashAll()">${washAll ? "Свернуть" : "Показать все (" + list.length + ")"}</button>` : "");
+  }
+
+  // ---------- Парковка ----------
+  // История парковки — это сами траты категории «Скутер: Парковка» из журнала операций: отдельно ничего не хранится,
+  // поэтому прежние парковки, записанные в «Финансах», видны здесь автоматически, а новые видны в «Финансах» и отчётах.
+  const isParkOp = o => !!o && /Скутер/.test(o.kat || "") && /парков/i.test(o.kat || "") && (o.tip === "Трата" || (o.tip === "Кредитка" && o.napr === "покупка"));
+  function parkCat() {
+    const known = State.getOps().filter(isParkOp).map(o => o.kat);
+    if (known.length) return known[known.length - 1];
+    const cats = (State.getCategories() || {}).expense || [];
+    return cats.find(c => /Скутер/.test(c) && /парков/i.test(c)) || "Скутер: Парковка";
+  }
+  function parkOps() {
+    return State.getOps().filter(isParkOp).map(o => ({
+      id: o.id, cat: o.kat, date: String(o.data || "").slice(0, 10), amount: Math.abs(+o.summa || 0),
+      wallet: o.koshel || "", cardId: o.tip === "Кредитка" ? o.cid : null, note: o.zametka || ""
+    })).sort((a, b) => b.date.localeCompare(a.date) || ((+b.id || 0) - (+a.id || 0)));
+  }
+  let parkAll = false;
+  function toggleParkForm() {
+    const c = $("parkFormContainer");
+    c.style.display = c.style.display === "none" ? "block" : "none";
+    if (c.style.display === "block") {
+      $("p_date").value = today(); $("p_date").max = today();
+      const amounts = [...new Set(parkOps().map(x => x.amount))].slice(0, 4);
+      $("parkChips").innerHTML = amounts.map(a => `<button type="button" class="chip" onclick="$('p_sum').value='${a}'">${money(a)} лей</button>`).join("");
+      $("p_sum").focus();
+    }
+  }
+  function savePark() {
+    if (!guardAction("savePark")) return;
+    try {
+      const amount = UI.num($("p_sum").value), date = $("p_date").value || today(), wallet = $("p_wall").value, note = $("p_note").value.trim();
+      if (!wallet) throw new Error("Кошелёк не выбран");
+      if (!(amount > 0)) throw new Error("Укажите сумму парковки");
+      if (date > today()) throw new Error("Дата парковки не может быть в будущем");
+      const pay = payFrom(wallet, { date, amount, category: parkCat(), note, ref: { t: "park", id: newId() }, addCategory: true });
+      pushUndo({ t: "park", id: pay.opId, label: `парковка ${money(amount)} лей` });
+      $("p_sum").value = ""; $("p_note").value = "";
+      toggleParkForm(); render();
+      Notify.show(pay.cardId != null ? `✅ Парковка ${money(amount)} лей записана на кредитку` : `✅ Парковка: списано ${money(amount)} лей`);
+    } catch (e) { Notify.error(e.message); }
+  }
+  function deletePark(id) {
+    const w = parkOps().find(x => String(x.id) === String(id));
+    if (!w) return;
+    if (!confirm(`Удалить парковку ${fmtDate(w.date)} на ${money(w.amount)} лей?\nСумма вернётся на «${w.wallet}».`)) return;
+    try { FinanceAPI.undo(w.id); } catch (e) { Notify.error(e.message); return; }
+    pushUndo({ t: "restorePark", label: `удалена парковка ${fmtDate(w.date)} (${money(w.amount)} лей)`, entry: w });
+    render();
+    Notify.show("🗑 Парковка удалена (можно отменить)");
+  }
+  function toggleParkAll() { parkAll = !parkAll; renderPark(); }
+  function renderPark() {
+    const list = parkOps(), t = today(), ym = t.slice(0, 7);
+    const sum = a => UI.r2(a.reduce((s, x) => s + x.amount, 0));
+    if (!list.length) {
+      $("parkSummary").innerHTML = `<div class="empty-note" style="padding:4px 0">Парковок пока нет. Нажмите «🅿️ Парковка» — запись попадёт и в «Финансы».</div>`;
+      $("parkList").innerHTML = ""; $("parkList").style.display = "none"; return;
+    }
+    $("parkList").style.display = "";
+    const mon = list.filter(x => x.date.startsWith(ym)), yr = list.filter(x => x.date.startsWith(ym.slice(0, 4)));
+    const days = [...new Set(list.map(x => x.date))].sort(), gaps = days.slice(1).map((d, i) => gapDays(days[i], d));
+    const avgGap = gaps.length ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : null;
+    const ago = gapDays(list[0].date, t);
+    $("parkSummary").innerHTML =
+      `Последняя: <b>${fmtDate(list[0].date)}</b> (${ago <= 0 ? "сегодня" : ago + " дн. назад"})<br>` +
+      `В этом месяце: <b>${mon.length}</b> · ${money(sum(mon))} лей<br>` +
+      `В этом году: <b>${yr.length}</b> · ${money(sum(yr))} лей<br>` +
+      `Всего: <b>${list.length}</b> · ${money(sum(list))} лей · в среднем ${money(sum(list) / list.length)} лей` +
+      (avgGap != null ? `<br>Паркуетесь платно в среднем раз в <b>${avgGap}</b> дн.` : "");
+    const shown = parkAll ? list : list.slice(0, 10);
+    $("parkList").innerHTML = shown.map(x => `<div class="svc-row"><div><b>🅿️ ${fmtDate(x.date)}</b><div class="svc-sub">${esc(x.wallet)}${x.note ? " · " + esc(x.note) : ""}</div></div>
+      <div class="svc-right"><b>${money(x.amount)} лей</b><button class="del-btn" onclick="deletePark('${esc(String(x.id))}')">🗑</button></div></div>`).join("")
+      + (list.length > 10 ? `<button class="more-btn" onclick="toggleParkAll()">${parkAll ? "Свернуть" : "Показать все (" + list.length + ")"}</button>` : "");
   }
 
   function toggleFuelForm() {
