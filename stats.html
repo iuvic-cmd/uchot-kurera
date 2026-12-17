@@ -187,6 +187,11 @@
     <div id="mCmp"></div>
   </div>
 
+  <div class="card">
+    <h3>🗓 Заказы по дням и типам</h3>
+    <div style="overflow-x:auto" id="dayTable"></div>
+  </div>
+
   <!-- Заказы и эффективность -->
   <div class="card">
     <h3>📦 Заказы и эффективность</h3>
@@ -416,6 +421,7 @@
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
 <script src="js/domain/selectors.js"></script>
+<script src="js/domain/tariff.js"></script>
 <script src="js/domain/report.js"></script>
 <script>
   Theme.init();
@@ -611,6 +617,14 @@
     setText("ecoNetPerOrder", fmt(E.netPerOrder));
     setText("ecoIncPerDay", fmt(E.avgDay));
     setText("ecoNetPerDay", fmt(E.netPerDay));
+    const dt = Object.keys(State.getDays() || {}).filter(k => k.startsWith(M.ym)).sort()
+      .map(k => { const r = State.getDays()[k]; return [k.slice(8) + "." + k.slice(5, 7), num(r.night), num(r.ap), Trips.of(k).length]; })
+      .filter(r => r[1] + r[2] > 0);
+    const tr = (d, n, a, t, cls) => `<tr class="${cls}"><td>${d}</td><td>${n}</td><td>${a}</td><td>${n + a}</td><td>${t || "—"}</td></tr>`;
+    const tot = i => dt.reduce((s, r) => s + r[i], 0);
+    $("dayTable").innerHTML = dt.length
+      ? `<table class="tbl"><tr><th>Дата</th><th>🌙 Ночной</th><th>📦 Единый</th><th>Всего</th><th>Рейсы</th></tr>${dt.map(r => tr(...r, "")).join("")}${tr("Итого", tot(1), tot(2), tot(3), "sum")}</table>`
+      : "За этот месяц заказов нет";
     setText("ecoMix", E.mix ? `🌙 ${E.mix.night} (${E.mix.nightPct}%) · 📦 ${E.mix.ap} (${E.mix.apPct}%)` : "—");
     setText("ecoTips", E.tips);
 

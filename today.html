@@ -89,6 +89,13 @@ const ruMonth = ym => MONTHS[+ym.slice(5, 7) - 1];
 const row = (href, left, sub, right) => `<a class="row" href="${href}"><span>${left}${sub ? `<small>${sub}</small>` : ""}</span><b>${right}</b></a>`;
 
 // Заказы за сегодня: пишем в те же данные, что и «Учёт» (день + лог заказов)
+let pick = { n: 0, a: 0 };
+function addPick(n, a) { pick.n += n; pick.a += a; render(); }
+function clearPick() { pick = { n: 0, a: 0 }; render(); }
+function saveTrip() {
+  if (!pick.n && !pick.a) return Notify.error("Сначала добавьте заказы в рейс");
+  addOrders(pick.n, pick.a);
+}
 function addOrders(n, a) {
   if (!guardAction("todayAdd", 300)) return;
   try {
@@ -99,10 +106,10 @@ function addOrders(n, a) {
     days[ds] = r; State.setDays(days);
     const log = AppStorage.get("orders_log", null);
     if (Array.isArray(log)) { // если лога ещё нет, «Учёт» сам соберёт его из дней
-      log.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 7), date: ds, time: new Date().toLocaleString(), addedNight: n, addedAp: a });
+      log.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 7), date: ds, time: new Date().toLocaleString(), addedNight: n, addedAp: a, trip: true });
       AppStorage.set("orders_log", log);
     }
-    render(); Notify.show(`✅ +${n}🌙 +${a}📦`);
+    pick = { n: 0, a: 0 }; render(); Notify.show(`✅ Рейс записан: +${n}🌙 +${a}📦`);
   } catch (e) { Notify.error(e.message); }
 }
 function undoLast() {
@@ -144,8 +151,10 @@ function render() {
     <span class="badge">${rec ? (DAYT[rec.type] || esc(rec.type)) : "День не задан"}</span>
     <div class="big">${fmt(rec ? +rec.total || 0 : 0)} лей</div>
     <div class="sub" style="margin:0">🌙 ${rec ? +rec.night || 0 : 0} · 📦 ${rec ? +rec.ap || 0 : 0} · за месяц: ${M.totalOrders} зак. / ${fmt(M.salary)} лей</div>
-    <div class="btns"><button class="btn btn-primary" onclick="addOrders(1,0)">＋1 🌙 Ночной</button><button class="btn btn-orange" onclick="addOrders(0,1)">＋1 📦 Единый</button></div>
-    <button class="btn btn-gray" style="margin:8px 0 0;background:var(--border);color:var(--text)" onclick="undoLast()">↩ Отменить последний заказ</button>`;
+    <div class="btns"><button class="btn btn-primary" onclick="addPick(1,0)">＋1 🌙 Ночной</button><button class="btn btn-orange" onclick="addPick(0,1)">＋1 📦 Единый</button></div>
+    <button class="btn btn-gray" style="margin:8px 0 0;background:var(--border);color:var(--text)" onclick="undoLast()">↩ Отменить последнюю запись</button>
+    <div class="sub">Рейсов сегодня: ${Trips.of(ds).length}</div>
+    ${pick.n || pick.a ? `<div class="btns"><button class="btn btn-primary" onclick="saveTrip()">✅ Записать рейс: 🌙${pick.n} 📦${pick.a}</button><button class="btn btn-orange" onclick="clearPick()">Сбросить</button></div>` : ""}`;
 
   // 1b. Доходы и расходы за сегодня (чаевые, находки, обед, кофе и т.д.) — из журнала «Финансов»
   // Возврат долга в общий учёт («Отчёты», «Бюджет») не входит, но за день это реальные деньги: «вернул я» — расход, «вернули мне» — доход

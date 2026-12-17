@@ -206,7 +206,8 @@ details.tree.d>summary{background:var(--subtle-bg);color:var(--accent);font-weig
         <div class="form-group"><label for="apOrders">📦 Единый:</label><input type="number" inputmode="numeric" id="apOrders" min="0" placeholder="0" class="form-control"/></div>
       </div>
       <div class="form-group"><label for="dayNote">📝 Заметка:</label><textarea id="dayNote" class="form-control" rows="2" placeholder="Кого заменяешь, договорённости..."></textarea></div>
-      <button onclick="openAddOrdersModal()" class="btn btn-primary">➕ Добавить заказы</button>
+      <button onclick="openAddOrdersModal()" class="btn btn-primary">➕ Добавить рейс</button>
+      <div id="tripList"></div>
       <label class="box" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="singleDayOnly" style="width:18px;height:18px"/><span>✏ Только этот день (подмога не пересчитывается)</span></label>
       <div class="row" style="margin-top:10px">
         <button onclick="saveDay()" class="btn btn-primary" style="flex:2">💾 Сохранить день</button>
@@ -247,7 +248,7 @@ details.tree.d>summary{background:var(--subtle-bg);color:var(--accent);font-weig
 
 <div id="addOrdersModal" class="modal"><div class="modal-content">
   <span class="close" onclick="closeAddOrdersModal()">&times;</span>
-  <h3>➕ Добавить заказы</h3>
+  <h3>➕ Новый рейс</h3>
   <div class="form-group"><label for="addNightOrders">➕ Ночной:</label><input type="number" inputmode="numeric" id="addNightOrders" min="0" placeholder="0" class="form-control"/></div>
   <div class="form-group"><label for="addApOrders">➕ Единый:</label><input type="number" inputmode="numeric" id="addApOrders" min="0" placeholder="0" class="form-control"/></div>
   <div class="row" style="margin-top:12px">
@@ -370,7 +371,7 @@ function updateMonthCounter(){
   if(a){a.textContent=`1–15: ${fm(sum(h1,d=>d.total||0))}`;a.title=`Заказов: ${cnt(h1)}`}
   if(b){b.textContent=`16–${last}: ${fm(sum(h2,d=>d.total||0))}`;b.title=`Заказов: ${cnt(h2)}`}
 }
-function refreshAll(){renderCal();updateMonthCounter();loadHistory();displayOrdersLog();renderStatusGrid();renderShiftOverview();fillSetupForm();renderSalary()}
+function refreshAll(){renderCal();updateMonthCounter();loadHistory();displayOrdersLog();renderStatusGrid();renderShiftOverview();fillSetupForm();renderSalary();renderTrips()}
 
 // ==========================================
 //  ЛОГИКА ГРАФИКА
@@ -467,8 +468,17 @@ function editDay(ds){
   $("nightOrders").value=d.nightOrders||"";
   $("apOrders").value=d.apOrders||"";
   $("dayNote").value=d.note||"";
+  renderTrips();
   $("edit").scrollIntoView({behavior:"smooth",block:"start"});
 }
+function renderTrips(){
+  const ds=$("date").value,t=ds?ordersLog.filter(e=>e.trip&&e.date===ds):[],rec=DAYS[ds];
+  const inTrips=sum(t,e=>(e.addedNight||0)+(e.addedAp||0)),all=rec?(+rec.night||0)+(+rec.ap||0):0;
+  $("tripList").innerHTML=!ds?"":`<div class="box" style="margin-top:8px"><b>Рейсов: ${t.length}</b>`+
+    t.map((e,i)=>`<div class="log-row"><span>Рейс ${i+1}: 🌙${e.addedNight} 📦${e.addedAp}</span><button class="log-del" data-id="${esc(e.id)}" onclick="deleteLogEntry(this.dataset.id)">🗑</button></div>`).join("")+
+    (all>inTrips?`<div>Без рейса: ${all-inTrips} зак.</div>`:"")+`</div>`;
+}
+$("date").addEventListener("change",()=>editDay($("date").value));
 function clearDayForm(){$("nightOrders").value="";$("apOrders").value="";$("dayNote").value="";$("singleDayOnly").checked=false}
 function saveDay(){
   if(!guardAction("saveDay"))return;
@@ -531,7 +541,7 @@ function addOrders(){
     if(rec){rec.nightOrders=(rec.nightOrders||0)+n;rec.apOrders=(rec.apOrders||0)+a;rec.total=calcTotal(date,rec.nightOrders,rec.apOrders);rec.generated=false}
     else{rec={date,dayType:$("dayType").value||"work",nightOrders:n,apOrders:a,total:calcTotal(date,n,a),generated:false};h.push(rec)}
     setHistory(h);
-    ordersLog.push({id:Date.now()+"_"+Math.random().toString(36).slice(2,7),date,time:new Date().toLocaleString(),addedNight:n,addedAp:a});
+    ordersLog.push({id:Date.now()+"_"+Math.random().toString(36).slice(2,7),date,time:new Date().toLocaleString(),addedNight:n,addedAp:a,trip:true});
     State.setOrdersLog(ordersLog);
     $("nightOrders").value=rec.nightOrders;$("apOrders").value=rec.apOrders;
     closeAddOrdersModal();refreshAll();
@@ -700,7 +710,7 @@ function displayOrdersLog(){
           Object.keys(byDay).sort().reverse().map(ds=>{
             const es=byDay[ds],label=ds.split("-").reverse().join(".");
             return `<details class="tree d"><summary><span>📅 ${label}</span><span>🌙${sum(es,e=>e.addedNight||0)} 📦${sum(es,e=>e.addedAp||0)} (${es.length})</span></summary><div class="tree-body">`+
-              es.map(e=>`<div class="log-row"><span>🕐 ${esc(e.time)} | ${(e.addedNight>0?"+":"")+e.addedNight}🌙 ${(e.addedAp>0?"+":"")+e.addedAp}📦</span><button class="log-del" data-id="${esc(e.id)}" onclick="deleteLogEntry(this.dataset.id)">🗑</button></div>`).join("")+
+              es.map(e=>`<div class="log-row"><span>🕐 ${esc(e.time)} | ${e.trip?"Рейс: ":""}${(e.addedNight>0?"+":"")+e.addedNight}🌙 ${(e.addedAp>0?"+":"")+e.addedAp}📦</span><button class="log-del" data-id="${esc(e.id)}" onclick="deleteLogEntry(this.dataset.id)">🗑</button></div>`).join("")+
               `<button class="btn btn-red" style="margin-top:6px;padding:6px;font-size:12px" data-date="${ds}" onclick="deleteLogDay(this.dataset.date)">🗑 Удалить все ${label}</button></div></details>`;
           }).join("")+`</details>`;
       }).join("")+`</details>`;
@@ -719,7 +729,9 @@ function deleteLogEntry(id){
       }
     }
     ordersLog=ordersLog.filter(x=>x.id!==id);State.setOrdersLog(ordersLog);
-    refreshAll();Notify.show("🗑 Запись удалена и день пересчитан");
+    refreshAll();
+    if(e&&$("date").value===e.date){const r=DAYS[e.date]||{};$("nightOrders").value=r.night||"";$("apOrders").value=r.ap||""}
+    Notify.show("🗑 Запись удалена и день пересчитан");
   });
 }
 function deleteLogDay(ds){
