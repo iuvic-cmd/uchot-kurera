@@ -40,3 +40,12 @@
 
     global.Tariff = Tariff;
 })(window);
+// Рейсы за дату: записи лога заказов с пометкой trip (1 рейс = 1 ходка из ресторана)
+(function (global) {
+    global.Trips = {
+        of(dateStr) {
+            const log = AppStorage.get("orders_log", null);
+            return Array.isArray(log) ? log.filter(e => e.trip && e.date === dateStr) : [];
+        }
+    };
+})(window);
