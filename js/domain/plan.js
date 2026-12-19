@@ -80,7 +80,7 @@
                 if (!pf) pocketOut += f;
             });
         });
-        return { plan, fact, left, hasInc, hasFund, incPlan, incFact, balance: incPlan - plan,
+        return { plan, fact, left, hasInc, hasFund, incPlan, incFact, balance: incPlan - plan - saved,
             mine: { in: incFact, out: pocketOut, saved }, funds: fundList(P) };
     }
 
