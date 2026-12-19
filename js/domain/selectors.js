@@ -551,6 +551,13 @@
     return { in: UI.r2(inn), out: UI.r2(out), net: UI.r2(inn - out), wallets: Array.from(ws) };
   }
 
+  // Траты месяца по категориям без обязательных платежей и служебных процентов — для «Бюджета из плана»
+  function spentByCat(m) {
+    const fixedCats = new Set(State.getFixedCats()), src = expenseByMonth()[m || curYm()] || {}, out = {};
+    Object.keys(src).forEach(k => { if (!SYS_CATS.includes(k) && !fixedCats.has(k)) out[k] = src[k]; });
+    return out;
+  }
+
   function budget(m) {
     m = m || curYm();
     const exists = budgetExists(m), cfg = budgetCfg(m), limits = budgetLimits(m), notes = budgetNotes(m), today = UI.date.local(), cur = curYm();
@@ -674,5 +681,5 @@
   }
 
   global.Calc = { normOp, ops, isExpense, isIncome, salary, setSalaryClosed, setSalaryPeriodClosed, salaryReceipts, month, kmDeltas, scooter, scItems, lombard,
-        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, paymentsDue, reserve, budget, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
+        planOps, autoFact, planSummary, planOpenForBudget, isIncomeSection, isPotSection, isIncomeTask, finWanted, scWanted, paymentsDue, reserve, budget, spentByCat, budgetCfg, budgetLimits, budgetNotes, budgetExists, budgetMonths };
 })(window);
