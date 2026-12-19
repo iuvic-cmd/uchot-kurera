@@ -116,9 +116,11 @@
 .fundrow:first-child{border-top:0}
 .fundrow b{display:inline;font-size:15px;color:var(--text)}
 .fundrow b.pos{color:var(--green)}.fundrow b.neg{color:var(--red)}
-.pairs .fundrow{font-size:12px;padding:2px 0;border-top:0}
-.pairs .fundrow b{font-size:13px}
-.toolbar{grid-template-columns:repeat(4,1fr)}
+.pairs .fundrow{font-size:12px;padding:2px 0;border-top:0;gap:6px;align-items:baseline}
+.pairs .fundrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pairs .fundrow b{font-size:13px;flex:none;white-space:nowrap}
+.fundrow b{white-space:nowrap;flex:none}
+.pairs{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 </style>
 </head>
 <body>
@@ -155,7 +157,6 @@
 
   <div class="toolbar">
     <button class="pri" onclick="openTaskModal(null)">➕<br>Задача</button>
-    <button onclick="openBulk()">📋<br>Списком</button>
     <button onclick="openMonths()">📅<br>Месяцы</button>
     <button onclick="openSettings()">⚙<br>Настройки</button>
   </div>
@@ -237,25 +238,6 @@
       <button class="ok" onclick="saveSection()">💾 Сохранить</button>
       <button class="no" onclick="closeSectionModal()">Отмена</button>
       <button class="del" id="secDel" onclick="deleteSection()" aria-label="Удалить блок">🗑</button>
-    </div>
-  </div>
-</div>
-
-<!-- Модалка «списком» -->
-<div id="bulkModal" class="modal">
-  <div class="modal-box">
-    <h3>📋 Добавить списком</h3>
-    <div class="hint">Одна строка — одна задача: «Название — сумма». Строка «Шаг 1. Название» создаёт блок. «[x]» в начале — уже оплачено.</div>
-    <textarea id="bText" class="big" placeholder="Шаг 1. Техника&#10;[ ] Колодки — 800&#10;[ ] Оплатить интернет — 300"></textarea>
-    <label>Месяц</label>
-    <input type="month" id="bMonth">
-    <label class="chk"><input type="checkbox" id="bReplace"> Заменить все задачи этого месяца</label>
-    <label>Задачи без блока — в раздел</label>
-    <select id="bSection"></select>
-    <div class="err" id="bErr"></div>
-    <div class="row">
-      <button class="ok" onclick="saveBulk()">✅ Добавить</button>
-      <button class="no" onclick="closeBulk()">Отмена</button>
     </div>
   </div>
 </div>
@@ -470,7 +452,7 @@
     $("pairs").style.display = showPot || showMine ? "" : "none";
     $("pairPot").style.display = showPot ? "" : "none";
     $("pairMine").style.display = showMine ? "" : "none";
-    $("pairs").style.gridTemplateColumns = showPot && showMine ? "1fr 1fr" : "1fr";
+    $("pairs").style.gridTemplateColumns = showPot && showMine ? "minmax(0,1.15fr) minmax(0,1fr)" : "1fr";
     const totalFunds = T.funds.reduce((a, f) => a + f.bal, 0);
     $("pairPotV").textContent = fmt(totalFunds) + " лей";
     $("pairPotV").classList.toggle("neg", totalFunds < 0);
@@ -606,39 +588,6 @@
     persist(); closeTaskModal(); render();
   }
 
-  /* ===== Добавить списком ===== */
-  function openBulk() {
-    $("bText").value = ""; $("bErr").textContent = "";
-    $("bMonth").value = viewYm; $("bReplace").checked = false;
-    $("bSection").innerHTML = P.sections.map(s => `<option value="${esc(s.key)}">${esc(s.title)}</option>`).join("");
-    $("bulkModal").classList.add("on");
-    setTimeout(() => $("bText").focus(), 100);
-  }
-  function closeBulk() { $("bulkModal").classList.remove("on"); }
-  function saveBulk() {
-    const parsed = Plan.parseChecklist($("bText").value);
-    const total = parsed.sections.reduce((a, s) => a + s.tasks.length, 0) + parsed.loose.length;
-    if (!total) { $("bErr").textContent = "Не нашёл задач. Пишите: «Название — сумма», по строке на задачу"; return; }
-    const ym = $("bMonth").value || viewYm, replace = $("bReplace").checked, old = plans[ym];
-    const oldCount = old ? old.sections.reduce((a, s) => a + s.tasks.length, 0) : 0;
-    if (replace && oldCount && !confirm(`Заменить все задачи в «${monthLabel(ym)}» (${oldCount} шт.)?`)) return;
-    if (!old) plans[ym] = blankPlan(ym);
-    const target = plans[ym];
-    if (replace) target.sections = [];
-    const mk = t => ({ id: newId(), title: t.title, note: t.note || "", plan: t.plan, done: !!t.done });
-    parsed.sections.forEach(sc => target.sections.push({ key: "s_" + newId(), title: sc.title, income: false, tasks: sc.tasks.map(mk) }));
-    if (parsed.loose.length) {
-      let sec = (ym === viewYm && !replace) ? target.sections.find(x => x.key === $("bSection").value) : null;
-      sec = sec || target.sections.find(Plan.isExpSec);
-      if (!sec) { sec = { key: "s_" + newId(), title: "📋 Мой план на месяц", income: false, tasks: [] }; target.sections.push(sec); }
-      parsed.loose.forEach(t => sec.tasks.push(mk(t)));
-    }
-    saveAll();
-    viewYm = ym;
-    closeBulk(); render(); window.scrollTo(0, 0);
-    Notify.show(`✅ ${monthLabel(ym)}: блоков ${parsed.sections.length || 0}, задач ${total}`);
-  }
-
   /* ===== Месяцы ===== */
   // Если наступил новый месяц, а плана на него нет — создаём по настройке (перенос или чистый лист)
   function ensureRollover() {
@@ -709,7 +658,7 @@
     persist(); closeSettings(); render();
   }
 
-  ["taskModal", "secModal", "bulkModal", "setModal", "monthsModal", "createModal"].forEach(id =>
+  ["taskModal", "secModal", "setModal", "monthsModal", "createModal"].forEach(id =>
     $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
 
   function refresh() { plans = loadAll(); if (ensureRollover()) saveAll(); render(); }
