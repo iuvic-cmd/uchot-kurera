@@ -319,6 +319,7 @@
     <div class="hint">Невыполненные задачи прошлого месяца можно перенести.</div>
     <button class="big-ok" onclick="doCreate(true)">↪ Перенести невыполненное</button>
     <button class="link" onclick="doCreate(false)">📄 Пустой месяц (только блоки, без дел и сумм)</button>
+    <button class="link" onclick="doCreate('clean')">🧼 Чистый лист (без блоков, цели и повторов)</button>
     <div class="row"><button class="no" onclick="closeCreate()">Отмена</button></div>
   </div>
 </div>
@@ -344,6 +345,8 @@
     <button class="link" onclick="autoLink()">🔗 Подобрать источник «оплачено» по названиям</button>
     <label>Автозадачи из «Финансов» и «Скутера»</label>
     <div id="autoList"></div>
+    <label class="chk"><input type="checkbox" id="cfgClean"> 🧼 Новый месяц начинать с чистого листа</label>
+    <div class="hint">При наступлении месяца план создаётся пустым: без переноса невыполненного, блоков, цели и повторяющихся задач. Автозадачи из «Финансов» и «Скутера» подтянутся, если они включены выше.</div>
     <label>Кошелёк общего котла (необязательно)</label>
     <select id="cfgPot"></select>
     <label>Скутер: напомнить за (км до замены)</label>
@@ -1037,6 +1040,7 @@
     if (plans[cur]) return false;
     const before = Object.keys(plans).filter(k => k < cur).sort();
     if (!before.length) { plans[cur] = blankPlan(cur); return true; }
+    if ((AppStorage.get("plan_cfg", {}) || {}).cleanStart) { plans[cur] = Plan.cleanMonth(cur); return true; }   // чистый лист: пропущенные месяцы не создаём
     let ym = before[before.length - 1];
     while (ym < cur) {
       const next = addMonth(ym, 1);
@@ -1049,7 +1053,8 @@
     if (!plans[ym]) {
       OPS = planOps();
       const prevKeys = Object.keys(plans).filter(k => k < ym).sort();
-      plans[ym] = prevKeys.length ? carryOver(plans[prevKeys[prevKeys.length - 1]], ym, carry) : blankPlan(ym);
+      plans[ym] = carry === "clean" ? Plan.cleanMonth(ym)
+        : prevKeys.length ? carryOver(plans[prevKeys[prevKeys.length - 1]], ym, carry) : blankPlan(ym);
       if (ym >= curYm()) { syncFinance(ym); syncScooter(ym); }
       saveAll();
     }
@@ -1128,6 +1133,7 @@
     $("sErr").textContent = "";
     renderAutoList();
     const cfg = AppStorage.get("plan_cfg", {}) || {};
+    $("cfgClean").checked = !!cfg.cleanStart;
     $("cfgKm").value = cfg.scKm != null ? cfg.scKm : "";
     $("cfgDays").value = cfg.scDays != null ? cfg.scDays : "";
     const vals = AppStorage.get("valyuty", {}) || {};
@@ -1152,6 +1158,7 @@
   }
   function saveSettings() {
     const cfg = {}, km = $("cfgKm").value.trim(), dd = $("cfgDays").value.trim();
+    if ($("cfgClean").checked) cfg.cleanStart = true;
     if (km !== "") cfg.scKm = Math.max(0, +km || 0);
     if (dd !== "") cfg.scDays = Math.max(0, +dd || 0);
     if ($("cfgPot").value) cfg.potWallet = $("cfgPot").value;
