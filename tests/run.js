@@ -255,7 +255,19 @@ test("v4: мёртвые ключи удаляются, бюджет после 
     ["traty", "dohody", "debts", "goals", "byudzhety", "budget_cfg"].forEach(k => assert.ok(!AS.has(k), k));
     assert.strictEqual(AS.get("budgets_m")["2027-01"].limits["Кафе"], 300);
     assert.ok(AS.has("backup_budget_pre_v3"));
-    assert.strictEqual(AS.get("schema"), 7);
+    assert.strictEqual(AS.get("schema"), 8);
+});
+
+test("v8: категории под «Траты на жизнь» добавляются один раз и не возвращаются после удаления", () => {
+    const e = load("2026-12-01"), AS = e.win.AppStorage;
+    AS.set("categories", { expense: ["🥬Продукты", "🐶Для питомцев"], income: ["Зарплата"] });
+    e.run("Schema.run()");
+    let ex = AS.get("categories").expense;
+    assert.ok(ex.includes("🧴 Химия") && ex.includes("👛 Карманные"));
+    assert.strictEqual(ex.filter(x => /питом/i.test(x)).length, 1);   // питомцы уже были — второй раз не добавляем
+    AS.set("categories", { expense: ex.filter(x => !/Химия/.test(x)), income: ["Зарплата"] });
+    e.run("Schema.run()");
+    assert.ok(!AS.get("categories").expense.some(x => /Химия/.test(x)));
 });
 
 // ---------- Бюджет: задачи из Плана в платежах ----------
@@ -509,6 +521,21 @@ test("фонд удалён: блок «из фонда» платится из 
     plan.sections = plan.sections.filter(s => s.key !== "kot");
     const T = e.win.Plan.totals(plan);
     near(T.mine.out, 1400); assert.strictEqual(T.funds.length, 0); assert.strictEqual(T.hasFund, false);
+});
+test("бюджет из плана: фонд без взносов добирается из кармана, траты на жизнь считаются по категориям", () => {
+    const { e } = planEnv();
+    const P = { sections: [
+        { key: "inc", title: "Получка", income: true, tasks: [{ id: "1", title: "ЗП", plan: 10000, done: true }] },
+        { key: "dol", title: "Долги людям", fund: true, tasks: [{ id: "2", title: "Сырбу", plan: 2000, kind: "out" }] },
+        { key: "sav", title: "Накопление", fund: true, tasks: [{ id: "3", title: "Подушка", plan: 1000, kind: "in" }, { id: "4", title: "Чужой", plan: 500, kind: "in", who: "other" }] },
+        { key: "pay", title: "Платежи", tasks: [{ id: "5", title: "Кредит", plan: 1500, done: true }] },
+        { key: "liv", title: "Траты на жизнь", tasks: [{ id: "6", title: "Продукты", plan: 3000 }, { id: "7", title: "Питомцы", plan: 500 }] }] };
+    e.win.__P = P;
+    const V = e.run("Plan.budgetView(__P, { '🥬Продукты': 900, '🐶Для питомцев': 100, '☕️Кофе': 7 })");
+    near(V.shortfall.sum, 2000); near(V.payPlan, 1500); near(V.payFact, 1500); near(V.savedPlan, 1000); near(V.livingPlan, 3500);
+    near(V.free, 10000 - 1500 - 1000 - 2000 - 3500);
+    near(V.living[0].spent, 900); near(V.living[1].spent, 100); near(V.otherSum, 7); near(V.livingSpent, 1007);
+    near(e.run("Plan.totals(__P).balance"), V.free);   // «останется» в Плане и в Бюджете совпадают
 });
 test("итоги Plan и Calc.planSummary не расходятся на случайных планах", () => {
     const e = load("2026-12-03"), R = rng(99);
@@ -847,7 +874,7 @@ test("стандартный набор: чистая установка сод�
     assert.ok(c.expense.includes("Моя") && c.expense.includes("🚌 Транспорт") && c.income.includes("💼 Зарплата"));
     assert.strictEqual(c.sub.expense["🛒 Продукты"][0], "Свой");
     assert.strictEqual(c.sub.expense["🛒 Продукты"].length, 5);
-    assert.ok(r.categories === 9 + 3 - 0 && r.subs > 0);
+    assert.ok(r.categories === 9 + 3 + 3 && r.subs > 0);   // 9 расходных + 3 новых (химия, питомцы, карманные) + 3 доходных
     assert.strictEqual(JSON.stringify(e.run("FinanceAPI.categoriesSeed()")), JSON.stringify({ categories: 0, subs: 0 }));
 });
 
