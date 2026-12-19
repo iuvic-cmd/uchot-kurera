@@ -242,6 +242,13 @@
         };
     }
 
-    global.Plan = { MONTHS, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn, applyRecurring,
+    // ---- Чистый лист: ни блоков с задачами, ни цели, ни переноса остатка; повторяющиеся блоки тоже не подтягиваются ----
+    function cleanMonth(ym) {
+        const P = blankPlan(ym);
+        P.recSynced = true;   // иначе autoRecurring() подтянул бы повторяющиеся блоки из прошлого месяца
+        return P;
+    }
+
+    global.Plan = { MONTHS, cleanMonth, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn, applyRecurring,
         potWalletInfo, detectSrc, smartSrc, parseLine, parseTaskText, parseChecklist, carryTask, carryOver };
 })(typeof window !== "undefined" ? window : globalThis);
