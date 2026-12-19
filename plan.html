@@ -108,6 +108,17 @@
 .lrow{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid var(--border);cursor:pointer}
 .lrow:last-child{border-bottom:0}.lrow input{width:auto;margin-top:3px}.lrow small{display:block;color:var(--text-dim);font-size:12px}
 .lrow .am{margin-left:auto;font-weight:700;white-space:nowrap}
+
+.pairs b.pos{color:var(--green)}
+.pairs .ps{display:block;font-size:12px;color:var(--text-dim)}
+.tot.mine.neg b{color:var(--red)}
+.fundrow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid var(--border)}
+.fundrow:first-child{border-top:0}
+.fundrow b{display:inline;font-size:15px;color:var(--text)}
+.fundrow b.pos{color:var(--green)}.fundrow b.neg{color:var(--red)}
+.pairs .fundrow{font-size:12px;padding:2px 0;border-top:0}
+.pairs .fundrow b{font-size:13px}
+.toolbar{grid-template-columns:repeat(4,1fr)}
 </style>
 </head>
 <body>
@@ -128,17 +139,15 @@
     <div class="bar"><i id="barFill"></i></div>
     <div class="sum-sub"><span id="sumPaid"></span><span id="sumCnt"></span></div>
     <div class="sum-inc" id="sumInc" style="display:none"></div>
-    <label class="carry" id="carryRow" style="display:none"><input type="checkbox" id="carryChk" onchange="setCarry(this.checked)"><span id="carryTxt"></span></label>
     <div class="pairs" id="pairs" style="display:none">
-      <div id="pairPot"><small>💵 В котле осталось</small><b id="pairPotV">0</b><i id="pairPotS"></i></div>
+      <div id="pairPot"><small>💵 Фонды</small><b id="pairPotV"></b><div class="ps" id="pairPotS"></div></div>
       <div id="pairMine"><small>👤 Мои остались</small><b id="pairMineV">0</b><i id="pairMineS"></i></div>
     </div>
     <details>
       <summary>Подробнее</summary>
       <div class="totals">
-        <div class="tot" id="totBreakWrap"><small>Из чего складывается сумма расходов</small><div id="totBreak"></div><div class="hint">Доходы в расходы не входят.</div></div>
-        <div class="tot diff" id="totDiffWrap"><small>Факт − план (расходы)</small><b id="totDiff">0</b></div>
-        <div class="tot potw" id="totPotWrap"><small>Общий котёл: остаток</small><b id="totPot">0</b><div class="hint" id="totPotSub"></div></div>
+        <div class="tot"><small>Из чего складывается сумма расходов</small><div id="totBreak"></div><div class="hint">Доходы и фонды в расходы не входят.</div></div>
+        <div class="tot" id="totPotWrap"><small>Фонды: остатки</small><div id="totPot"></div></div>
         <div class="tot mine" id="totMineWrap"><small>Мои: остаток</small><b id="totMine">0</b><div class="hint" id="totMineSub"></div></div>
       </div>
     </details>
@@ -171,117 +180,42 @@
   </div>
 </nav>
 
-<!-- Выбор операций для задачи -->
-<div id="linkModal" class="modal">
-  <div class="modal-box">
-    <h3 id="linkTitle">Операции для задачи</h3>
-    <input id="linkQ" placeholder="🔍 Поиск по категории или заметке" oninput="renderLinkList()">
-    <div style="display:flex;gap:6px;margin:6px 0">
-      <select id="linkType" onchange="renderLinkList()" style="flex:1"><option value="all">Все операции</option><option value="inc">Только доходы</option><option value="out">Траты и платежи</option></select>
-      <button type="button" id="linkSalBtn" class="linkbtn" style="margin:0;flex:2" onclick="pickSalary()">💼 Зарплата за прошлый месяц</button>
-    </div>
-    <div class="hint">Отметьте операции этой задачи: «оплачено» станет их суммой.</div>
-    <div class="lpick" id="linkList"></div>
-    <div class="hint" id="linkSum"></div>
-    <div class="row">
-      <button onclick="closeLinkPicker()">Отмена</button>
-      <button onclick="clearLinks()">Снять все</button>
-      <button class="pri" onclick="saveLinks()">Сохранить</button>
-    </div>
-  </div>
-</div>
-
 <!-- Модалка задачи -->
 <div id="taskModal" class="modal">
   <div class="modal-box">
     <h3 id="taskModalTitle">Новая задача</h3>
     <label>Название</label>
     <input id="tTitle" placeholder="Например: Газ">
-    <label>Сумма по плану (лей)</label>
+    <label>Сумма (лей)</label>
     <input id="tPlan" inputmode="decimal" placeholder="0" oninput="pctClear()">
-    <div class="pctbox" id="tPctBox">
+    <div id="tPctBox">
       <label>…или % от дохода (необязательно)</label>
       <div style="display:flex;gap:6px;align-items:center">
-        <button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(10)">10%</button>
-        <button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(20)">20%</button>
-        <button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(30)">30%</button>
+        <button type="button" class="linkbtn" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(10)">10%</button>
+        <button type="button" class="linkbtn" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(20)">20%</button>
+        <button type="button" class="linkbtn" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(30)">30%</button>
         <input id="tPct" inputmode="decimal" placeholder="свой %" oninput="pctChanged()" style="flex:1;min-width:0">
       </div>
       <select id="tPctBase" onchange="pctChanged()"><option value="plan">от запланированных доходов</option><option value="fact">от полученных доходов</option></select>
       <div class="hint" id="tPctHint"></div>
     </div>
-    <div id="tFactWrap">
-      <label>Уже оплачено (лей)</label>
-      <input id="tFact" inputmode="decimal" placeholder="0">
-    </div>
-    <label>Для какого месяца бюджета</label>
-    <div style="display:flex;gap:8px;align-items:center"><input type="month" id="tBm" style="flex:1;min-width:0"><button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="$('tBm').value=''">Как у плана</button></div>
-    <div class="hint">Нужно, если платёж в одном месяце, а в бюджет идёт другого (например, газ за ноябрь, оплата в декабре).</div>
-    <label>В бюджете (платежи месяца)</label>
-    <select id="tBud">
-      <option value="">По правилам (само решит, дублирует ли)</option>
-      <option value="on">Всегда учитывать в платежах</option>
-      <option value="off">Не учитывать в бюджете</option>
-    </select>
-    <div class="hint">Если платёж не виден в «Бюджете» — проверьте здесь: «Не учитывать» прячет его оттуда.</div>
-    <label>Чьи деньги</label>
-    <select id="tFrom" onchange="fromChanged()">
-      <option value="mine">Мои деньги</option>
-      <option value="pot">Общий котёл</option>
-    </select>
-    <div class="hint" id="tFromHint"></div>
     <label>Блок</label>
     <select id="tSection" onchange="syncFrom()"></select>
-    <div id="tDirWrap" style="display:none">
-      <label>Направление (фонд)</label>
-      <select id="tDir"><option value="out">➖ Потрачено из фонда</option><option value="in">➕ Внесено в фонд</option></select>
+    <div id="tFundWrap" style="display:none">
+      <label>Что это</label>
+      <select id="tFundDir" onchange="syncFrom()"><option value="in">Взнос в фонд</option><option value="out">Трата из фонда</option></select>
+      <div id="tWhoWrap"><label>Кто вносит</label><select id="tWho"><option value="me">Я (уходит из моего кармана)</option><option value="other">Другой человек (мой карман не трогает)</option></select></div>
     </div>
     <details class="more-f" id="tMore">
       <summary>Дополнительно</summary>
       <label>Заметка</label>
       <textarea id="tNote" placeholder="Необязательно"></textarea>
-      <label>Откуда брать «оплачено»</label>
-      <select id="tSrc" onchange="srcChanged()">
-        <option value="manual">✍ Вручную</option>
-        <option value="lombard">🥇 Платежи по ломбарду</option>
-        <option value="credit">🏛 Платежи по кредитам</option>
-        <option value="card">💳 Платежи по кредиткам</option>
-        <option value="cat">🗂 Траты по категории</option>
-        <option value="debt">🤝 Возврат долга человеку</option>
-        <option value="inc">💵 Доходы по категории</option>
-        <option value="salary">💼 Зарплата за прошлый месяц</option>
-      </select>
-      <div id="tCatWrap" style="display:none">
-        <input id="tCat" list="catList" placeholder="Категория или имя">
-        <datalist id="catList"></datalist>
-      </div>
-      <button type="button" class="linkbtn" onclick="openLinkPicker()" id="tLinkBtn">🔗 Выбрать операции вручную</button>
-      <div class="hint" id="tLinkHint"></div>
-      <label class="chk"><input type="checkbox" id="tOff"> Платёж с кредитки (не считать в балансе доходов)</label>
     </details>
     <div class="err" id="tErr"></div>
     <div class="row">
       <button class="ok" onclick="saveTask()">💾 Сохранить</button>
       <button class="no" onclick="closeTaskModal()">Отмена</button>
       <button class="del" id="tDel" onclick="deleteTask()" aria-label="Удалить">🗑</button>
-    </div>
-  </div>
-</div>
-
-<!-- Зачисление взноса в кошелёк котла -->
-<div id="potModal" class="modal">
-  <div class="modal-box">
-    <h3>Взнос в общий котёл</h3>
-    <div class="hint" id="potInfo"></div>
-    <label>Сумма (лей)</label>
-    <input id="potAmt" type="number" inputmode="decimal">
-    <label>Откуда деньги</label>
-    <select id="potFrom"></select>
-    <div class="err" id="potErr"></div>
-    <div class="row">
-      <button class="ok" onclick="potConfirm()">✅ Зачислить</button>
-      <button class="no" onclick="potMarkOnly()">Только отметить</button>
-      <button class="no" onclick="potCancel()">Отмена</button>
     </div>
   </div>
 </div>
@@ -293,12 +227,11 @@
     <label>Название</label>
     <input id="secName" placeholder="Например: Коммунальные">
     <label>Что в блоке</label>
-    <select id="secType" onchange="secTypeChanged()"><option value="out">💸 Расходы</option><option value="inc">💵 Доходы</option><option value="mixed">🏦 Фонд (внесено/потрачено — по факту)</option></select>
-    <div class="hint" id="secMixedHint" style="display:none">В фонде у каждой задачи выбирается направление: «внесено» или «потрачено». Менять можно в любой момент — по факту. Итог попадает в «В котле осталось».</div>
-    <label class="chk"><input type="checkbox" id="secPot"> Общий котёл (отдельный итог)</label>
+    <select id="secType" onchange="secTypeChanged()"><option value="out">💸 Расходы</option><option value="inc">💵 Доходы</option><option value="fund">🏦 Фонд (кошелёк)</option></select>
+    <div id="secPayWrap" style="display:none"><label>Откуда платятся расходы этого блока</label><select id="secPayFrom"></select></div>
+    <div class="hint" id="secFundHint" style="display:none">Фонд — это кошелёк. Взносы в него плюсуются, траты вычитаются. Если расходный блок платится из этого фонда, оплаченные задачи блока списываются с него.</div>
     <label class="chk"><input type="checkbox" id="secRec"> 🔁 Повторять задачи блока каждый месяц</label>
-    <div class="hint">Новый месяц получит все задачи блока заново (не оплачены, факт 0). Лишнюю задачу удалите в нужном месяце — дальше она подтягиваться не будет.</div>
-    <button class="linkbtn" id="secPull" style="display:none" onclick="pullRecurring()">↻ Добавить недостающие из прошлого месяца</button>
+    <div class="hint">Новый месяц получит все задачи блока заново (не оплачены). Лишнюю задачу удалите в нужном месяце — дальше она подтягиваться не будет.</div>
     <div class="err" id="secErr"></div>
     <div class="row">
       <button class="ok" onclick="saveSection()">💾 Сохранить</button>
@@ -319,7 +252,6 @@
     <label class="chk"><input type="checkbox" id="bReplace"> Заменить все задачи этого месяца</label>
     <label>Задачи без блока — в раздел</label>
     <select id="bSection"></select>
-    <div class="hint">Для кредитов, ломбарда, топлива, долгов и ваших категорий трат «оплачено» подставится само.</div>
     <div class="err" id="bErr"></div>
     <div class="row">
       <button class="ok" onclick="saveBulk()">✅ Добавить</button>
@@ -358,13 +290,8 @@
     <textarea id="sGoal" placeholder="Что важно сделать в этом месяце"></textarea>
     <label>Итоги месяца (необязательно)</label>
     <textarea id="sCheck" placeholder="Что получилось"></textarea>
-    <button class="link" onclick="autoLink()">🔗 Подобрать источник «оплачено» по названиям</button>
-    <label>Автозадачи из «Финансов» и «Скутера»</label>
-    <div id="autoList"></div>
     <label class="chk"><input type="checkbox" id="cfgClean"> 🧼 Новый месяц начинать с чистого листа</label>
-    <div class="hint">При наступлении месяца план создаётся пустым: без переноса невыполненного, блоков, цели и повторяющихся задач. Автозадачи из «Финансов» и «Скутера» подтянутся, если они включены выше.</div>
-    <label>Кошелёк общего котла (необязательно)</label>
-    <select id="cfgPot"></select>
+    <div class="hint">При наступлении месяца план создаётся пустым: без переноса невыполненного, блоков, цели и повторяющихся задач.</div>
     <label>Скутер: напомнить за (км до замены)</label>
     <input id="cfgKm" type="number" inputmode="numeric" placeholder="300">
     <label>и за (дней до срока)</label>
@@ -386,138 +313,53 @@
 <script src="js/domain/state.js"></script>
 <script src="js/domain/migrate.js"></script>
 <script>Schema.run();</script>
-<script src="js/domain/selectors.js"></script>
 <script src="js/domain/plan.js"></script>
-<script src="js/domain/finance-api.js"></script>
 <script>
   Theme.init();
   const $ = id => document.getElementById(id);
   const esc = UI.esc;
   const fmt = x => (+x || 0).toLocaleString("ru-RU", { maximumFractionDigits: 0 });
-  const num = v => parseFloat(String(v || "").replace(/\s/g, "").replace(",", ".")) || 0;
+  const num = Plan.num;
   const newId = () => "t_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
-  const MN = ["январ", "феврал", "март", "апрел", "май", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"];
   const curYm = () => UI.date.month();
-  // Блок доходов: у раздела стоит income:true. Его задачи не входят в «расходы», а считаются отдельно.
-  const isIncSec = s => Plan.isIncSec(s);
-  // Каждый блок явно помечен в данных: income (доходы/расходы) и pot (общий котёл/мои). Без флага блок «мой».
-  const isPotOut = s => !!s && !s.income && !!s.pot;
+  const { addMonth, monthLabel, blankPlan } = Plan;
+  const isIncSec = Plan.isIncSec, isFundSec = Plan.isFundSec, isDone = Plan.isDone, taskKind = Plan.taskKind;
+  const snd = n => { try { if (typeof Sound !== "undefined") Sound.play(n); } catch (e) {} };
+  const startMode = () => (AppStorage.get("plan_cfg", {}) || {}).cleanStart ? "clean" : true;
 
-  const ymFromLabel = Plan.ymFromLabel;
-  const addMonth = Plan.addMonth;
-  const monthLabel = Plan.monthLabel;
-  const blankPlan = Plan.blankPlan;
-
-  // Все месяцы: { "2026-11": {month, ym, goal, checkpoint, sections}, ... }
+  // Все месяцы: { "2026-11": {v, ym, month, goal, checkpoint, sections}, ... }
   function loadAll() {
     let pl = AppStorage.get("plans", null);
-    if (!pl || typeof pl !== "object" || Array.isArray(pl)) {
-      pl = {};
-      // Перенос из старого формата: один план (plan) + архив (plan_archive)
-      const arch = AppStorage.get("plan_archive", {}) || {};
-      Object.keys(arch).forEach(k => {
-        const a = arch[k];
-        if (a && Array.isArray(a.sections) && a.sections.some(s => (s.tasks || []).length)) pl[k] = a;
+    if (!pl || typeof pl !== "object" || Array.isArray(pl)) pl = {};
+    Object.keys(pl).forEach(k => {
+      if (!/^\d{4}-\d{2}$/.test(k) || !pl[k] || typeof pl[k] !== "object") { delete pl[k]; return; }
+      const p = pl[k];
+      p.ym = k; if (!p.month) p.month = monthLabel(k);
+      if (!Array.isArray(p.sections)) p.sections = [];
+      p.sections.forEach(s => {
+        if (!Array.isArray(s.tasks)) s.tasks = [];
+        if (!s.key) s.key = "s_" + newId();
+        s.tasks.forEach(t => { if (!t.id) t.id = newId(); });
       });
-      const old = AppStorage.get("plan", null);
-      if (old && Array.isArray(old.sections)) {
-        const ym = old.ym || ymFromLabel(old.month) || curYm();
-        pl[ym] = old;
-      }
-      if (!Object.keys(pl).length) pl[curYm()] = blankPlan(curYm());
-    }
-    Object.keys(pl).forEach(k => { pl[k].ym = k; if (!pl[k].month) pl[k].month = monthLabel(k); });
+    });
     return pl;
   }
   let plans = loadAll();
   let viewYm = curYm();
   let P = null;
   let editingTaskId = null;
-  let OPS = [];
-  // Чистка ошибочных привязок вида «ГГГГ-ММ|null» (остались от прежней версии)
-  (function () { const ops = State.getOps(); let ch = false; ops.forEach(z => { if (z && z.pt && /\|(null|undefined)?$/.test(String(z.pt))) { delete z.pt; ch = true; } }); if (ch) State.setOps(ops); })();
+  let showClosed = false;
 
   function persist() { plans[viewYm] = P; AppStorage.set("plans", plans); }
   function saveAll() { AppStorage.set("plans", plans); }
 
-  const planYm = ym => ym || (P && P.ym) || curYm();
-  const linkedCount = (t, ym) => Plan.linkedCount(t, planYm(ym), OPS);
-  const isAuto = (t, ym) => Plan.isAuto(t, planYm(ym), OPS);
-  const planOps = () => Calc.planOps();
-  const autoFact = (src, ym, id) => Calc.autoFact(src, ym, OPS, id);
-  const factOf = (t, ym) => Plan.factOf(t, planYm(ym), OPS);
-  const srcLabel = s => s === "lombard" ? "ломбард" : s === "credit" ? "кредиты" : s === "card" ? "кредитки" : s.startsWith("credit:") ? "кредит" : s.startsWith("card:") ? "кредитка" : s.startsWith("reg:") ? "регулярный" : s.startsWith("cat:") ? s.slice(4) : s.startsWith("debt:") ? "долг: " + s.slice(5) : s.startsWith("inc:") ? "доход: " + s.slice(4) : s === "salary" ? "зарплата за прошлый месяц" : "";
-  const detectSrc = Plan.detectSrc;
-
-  // ---- Автозадачи из «Финансов»: кредиты, кредитки, ломбард, регулярные платежи ----
-  // Автозадачи: ищем уже существующую задачу по id во ВСЕХ блоках (пользователь мог перенести её, например в «из общего котла»),
-  // новые кладём в блок secKey. Задачи, которых больше нет в списке, убираем из любого блока (если они не закрыты).
-  function applyAuto(pl, ym, secKey, secTitle, wanted, flag) {
-    const all = () => pl.sections.flatMap(s => s.tasks);
-    let sec = pl.sections.find(s => s.key === secKey);
-    const fresh = wanted.filter(w => !all().some(x => x.id === w.id));
-    if (!sec && fresh.length) { sec = { key: secKey, title: secTitle, tasks: [] }; pl.sections.push(sec); }
-    wanted.forEach(w => {
-      const t = all().find(x => x.id === w.id);
-      if (t) {
-        t.title = w.title; t.src = w.src; t.note = w.note;
-        if (!t.planEdited) t.plan = w.plan;
-      } else sec.tasks.push({ id: w.id, title: w.title, note: w.note, plan: w.plan, fact: 0, done: false, src: w.src, [flag]: true });
-    });
-    const ids = new Set(wanted.map(w => w.id));
-    pl.sections.forEach(x => { x.tasks = x.tasks.filter(t => !t[flag] || ids.has(t.id) || t.done || factOf(t, ym) > 0); });
-    if (sec && !sec.tasks.length && pl.sections.length > 1) pl.sections = pl.sections.filter(x => x !== sec);
-  }
-  const FIN_KEY = "fin_auto";
-  const autoOff = () => AppStorage.get("plan_auto_off", []) || [];
-  const finWanted = () => autoOff().includes("group:fin") ? [] : Calc.finWanted().filter(w => !autoOff().includes(w.id));
-  // Создаёт/обновляет/убирает автозадачи в месяце ym. Ручные задачи с тем же источником или названием не дублируются.
-  function syncFinance(ym) {
-    const pl = plans[ym];
-    if (!pl) return false;
-    const before = JSON.stringify(pl);
-    const off = pl.finOff || [];
-    const manual = pl.sections.flatMap(s => s.tasks).filter(t => !t.fin && !t.sc);
-    const wanted = finWanted().filter(w => !off.includes(w.id) && !manual.some(t =>
-      (w.agg && t.src === w.agg) || t.src === w.src || String(t.title).toLowerCase().includes(String(w.name).toLowerCase())));
-    applyAuto(pl, ym, FIN_KEY, "🏦 Платежи из «Финансов»", wanted, "fin");
-    return JSON.stringify(pl) !== before;
-  }
-  function syncAllFinance() {
-    let ch = false;
-    Object.keys(plans).filter(k => k >= curYm()).forEach(k => { const a = syncFinance(k), b = syncScooter(k); if (a || b) ch = true; });
-    return ch;
-  }
-
-  // ---- Автозадачи из «Скутера»: расходники и документы, которым пора ----
-  const SC_KEY = "sc_auto";
-  const scWanted = ym => autoOff().includes("group:sc") ? [] : Calc.scWanted(ym).filter(w => !autoOff().includes(w.id));
-  function syncScooter(ym) {
-    const pl = plans[ym];
-    if (!pl) return false;
-    const before = JSON.stringify(pl);
-    const off = pl.finOff || [];
-    const manual = pl.sections.flatMap(s => s.tasks).filter(t => !t.fin && !t.sc);
-    const wanted = scWanted(ym).filter(w => !off.includes(w.id) && !manual.some(t =>
-      t.src === w.src || w.kw.some(k => String(t.title).toLowerCase().includes(k))));
-    applyAuto(pl, ym, SC_KEY, "🛵 Скутер: пора менять и оплатить", wanted, "sc");
-    return JSON.stringify(pl) !== before;
-  }
-
-  // ---- Рендер ----
-  let showClosed = false;
-  const tid = el => el.closest("[data-id]").dataset.id;
-  const skey = el => el.closest("[data-key]").dataset.key;
-  const isClosed = t => Plan.isDone(t, P.ym, OPS);
-
+  /* ===== Рендер ===== */
   function render() {
-    OPS = planOps();
     if (!plans[viewYm]) viewYm = curYm();
+    if (!plans[viewYm]) { plans[viewYm] = Plan.buildMonth(plans, viewYm, startMode(), newId); saveAll(); }
     P = plans[viewYm];
-    autoRecurring();
     const cur = curYm();
-    if (viewYm >= cur && Plan.applyPct(P, OPS)) persist();   // задачи «% от дохода» пересчитываются; прошлые месяцы не трогаем
+    if (viewYm >= cur && Plan.applyPct(P)) persist();   // «% от дохода» пересчитывается; прошлые месяцы не трогаем
     $("mName").textContent = monthLabel(viewYm);
     $("mSub").textContent = viewYm === cur ? "текущий месяц" : viewYm < cur ? "📚 история" : "🔮 впереди";
     $("toCur").style.display = viewYm === cur ? "none" : "block";
@@ -525,101 +367,52 @@
     $("goalBanner").textContent = P.goal || "";
     $("checkpoint").style.display = P.checkpoint ? "" : "none";
     $("checkpoint").textContent = P.checkpoint || "";
-
-    const closedN = P.sections.reduce((a, s) => a + s.tasks.filter(isClosed).length, 0);
+    const closedN = P.sections.reduce((a, s) => a + s.tasks.filter(isDone).length, 0);
     $("closedBtn").style.display = closedN ? "" : "none";
     $("closedBtn").textContent = showClosed ? "Скрыть закрытые" : `Показать закрытые (${closedN})`;
-
-    $("sections").innerHTML = carryCardHtml() + P.sections.map(sectionHtml).join("");
+    $("sections").innerHTML = P.sections.map(sectionHtml).join("") +
+      (P.sections.length ? "" : `<div class="empty" style="text-align:center;padding:24px 0">Блоков нет. Нажмите «📂 Добавить блок».</div>`);
     updateTotals();
   }
   function toggleClosed() { showClosed = !showClosed; render(); }
 
-  // Карточка с перенесённым остатком (видна, когда переключатель включён)
-  function carryCardHtml() {
-    if (!P.carry) return "";
-    const CP = Plan.carryPreview(plans, P.ym, OPS);
-    if (!CP.from) return "";
-    const row = (t, v) => v ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border)"><span>${t}</span><b style="color:${v > 0 ? "var(--green)" : "var(--red)"}">${v > 0 ? "+" : "−"}${fmt(Math.abs(v))}</b></div>` : "";
-    return `<div class="section"><h2 onclick="document.getElementById('carryRow').scrollIntoView({behavior:'smooth',block:'center'})"><span>↪ Остаток с «${esc(monthLabel(CP.from))}»<span class="tg">доходы</span></span><small>${fmt(CP.mine + CP.pot)}</small></h2>` +
-      (row("👤 Мои (после платежей)", CP.mine) + row("💵 Общий котёл (остаток)", CP.pot) || `<div class="empty">Остатка нет</div>`) +
-      `<div class="hint">Входит в «получено» и в остатки «мои» и «котёл». Выключить можно переключателем вверху.</div></div>`;
-  }
-
-  // Повторяющиеся блоки: подтянуть недостающие задачи из прошлого месяца (вручную из окна блока)
-  function pullRecurring() {
-    const Q = plans[addMonth(P.ym, -1)];
-    const n = Q ? Plan.applyRecurring(Q, P, newId) : 0;
-    P.recSynced = true;
-    persist(); closeSectionModal(); render();
-    Notify.show(n ? `🔁 Добавлено задач: ${n}` : "Недостающих задач нет");
-  }
-  // Один раз при первом открытии месяца: если в прошлом месяце есть повторяющиеся блоки, а здесь они ещё не подтянуты
-  function autoRecurring() {
-    if (P.recSynced) return;
-    const Q = plans[addMonth(P.ym, -1)];
-    if (!Q || !Q.sections.some(s => s.rec)) return;
-    Plan.applyRecurring(Q, P, newId);
-    P.recSynced = true;
-    persist();
-  }
+  const tid = el => el.closest("[data-id]").dataset.id;
+  const skey = el => el.closest("[data-key]").dataset.key;
 
   function sectionHtml(sec) {
-    const inc = isIncSec(sec);
-    const rows = sec.tasks.map(t => ({ t, closed: isClosed(t), inc: Plan.isIncTask(t, sec) }));
-    const openAll = rows.filter(r => !r.closed), open = openAll.filter(r => !r.inc), shown = showClosed ? openAll.concat(rows.filter(r => r.closed)) : openAll;
-    const planS = rows.filter(r => !r.inc || inc).reduce((a, r) => a + num(r.t.plan), 0), factS = rows.filter(r => !r.inc || inc).reduce((a, r) => a + factOf(r.t), 0);
-    const left = open.reduce((a, r) => a + Math.max(0, num(r.t.plan) - factOf(r.t)), 0);
-    const fv = t => factOf(t) || (isClosed(t) ? num(t.plan) : 0);
-    const right = sec.mixed ? `+${fmt(rows.filter(r => r.inc).reduce((a, r) => a + fv(r.t), 0))} · −${fmt(rows.filter(r => !r.inc).reduce((a, r) => a + fv(r.t), 0))}`
-      : inc ? `${fmt(factS)} из ${fmt(planS)}` : left > 0 ? `осталось ${fmt(left)}` : planS > 0 ? "✅ всё оплачено" : "";
-    const body = shown.map(r => taskHtml(r.t, r.inc, r.closed, sec.mixed)).join("") ||
+    const inc = isIncSec(sec), fund = isFundSec(sec), pf = Plan.secPayFrom(P, sec);
+    const rows = sec.tasks.map(t => ({ t, closed: isDone(t) }));
+    const openAll = rows.filter(r => !r.closed);
+    const shown = showClosed ? openAll.concat(rows.filter(r => r.closed)) : openAll;
+    let right = "";
+    if (fund) { const f = Plan.fundList(P).find(x => x.key === sec.key); right = fmt(f ? f.bal : 0) + " лей"; }
+    else if (inc) {
+      const planS = rows.reduce((a, r) => a + num(r.t.plan), 0);
+      const factS = rows.filter(r => r.closed).reduce((a, r) => a + num(r.t.plan), 0);
+      right = `${fmt(factS)} из ${fmt(planS)}`;
+    } else {
+      const left = openAll.reduce((a, r) => a + num(r.t.plan), 0);
+      right = left > 0 ? `осталось ${fmt(left)}` : (rows.length && !openAll.length) ? "✅ всё оплачено" : "";
+    }
+    const body = shown.map(r => taskHtml(r.t, r.closed, fund)).join("") ||
       `<div class="empty">${sec.tasks.length ? "Всё закрыто ✅" : "Задач пока нет"}</div>`;
     return `<div class="section" data-key="${esc(sec.key)}">
-      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${sec.mixed ? `<span class="tg">фонд</span>` : Calc.isPotSection(sec) ? `<span class="tg">котёл</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
+      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${fund ? `<span class="tg">кошелёк</span>` : ""}${pf ? `<span class="tg">из фонда</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
       ${body}
       <button class="addhere" onclick="openTaskModal(null, skey(this))">➕ Задача</button>
     </div>`;
   }
 
-  // % от дохода: считаем сумму по выбранной базе и подставляем в «Сумму по плану»
-  function pctChanged(v, keep) {
-    if (v != null) $("tPct").value = v;
-    const p = num($("tPct").value), mode = $("tPctBase").value;
-    if (!(p > 0)) { $("tPctHint").textContent = ""; return; }
-    const base = Plan.pctBase(P, OPS, mode), amt = Math.round(base * p / 100);
-    if (base > 0) {
-      if (!keep) $("tPlan").value = amt;
-      $("tPctHint").textContent = `${p}% от ${fmt(base)} = ${fmt(amt)}. Сумма пересчитывается сама, если доходы изменятся; позже можно поменять процент.`;
-    } else {
-      $("tPctHint").textContent = "Доходов в этом месяце пока нет — сумма посчитается, когда они появятся.";
-    }
-  }
-  function pctClear() { $("tPct").value = ""; $("tPctHint").textContent = ""; }
-
-  // Фонд: быстро переключить «внесено» ⇄ «потрачено» у задачи
-  function toggleDir(id) {
-    const f = findTask(id); if (!f) return;
-    if (f.task.dir === "in") delete f.task.dir; else f.task.dir = "in";
-    persist(); render();
-  }
-
-  function taskHtml(t, inc, closed, mixed) {
-    const auto = isAuto(t), f = factOf(t), p = num(t.plan), n = linkedCount(t);
-    const dirTag = mixed ? `<span class="src-tag" style="cursor:pointer" onclick="event.stopPropagation();toggleDir(tid(this))">${t.dir === "in" ? "➕ внесено" : "➖ потрачено"} ⇄</span>` : "";
-    const tags = dirTag + [
-      t.pct > 0 ? `📊 ${t.pct}% от дохода` : "",
-      n ? `🔗 операций: ${n}` : auto ? `авто · ${srcLabel(t.src)}` : "",
-      t.from ? `↪ из ${monthLabel(t.from)}` : "",
-      t.carried ? "➡ перенесено" : "",
-      t.offPot ? "💳 с кредитки" : "",
-      t.bm && t.bm !== P.ym ? `📅 бюджет: ${monthLabel(t.bm)}` : ""
-    ].filter(Boolean).map(x => `<span class="src-tag">${esc(x)}</span>`).join("");
-    const amt = closed ? `<b class="ok">✓ ${fmt(f || p)}</b>`
-      : f > 0 ? `<b>${fmt(Math.max(0, p - f))}</b><small>${inc ? "ждём" : "осталось"} · ${fmt(f)} из ${fmt(p)}</small>`
-      : `<b>${p ? fmt(p) : "—"}</b>${p ? "" : "<small>без суммы</small>"}`;
+  function taskHtml(t, closed, fund) {
+    const p = num(t.plan), k = taskKind(t);
+    const tags = [
+      fund ? `<span class="src-tag" style="cursor:pointer" onclick="event.stopPropagation();toggleKind(tid(this))">${k === "in" ? (t.who === "other" ? "чужой взнос" : "взнос") : "трата"} ⇄</span>` : "",
+      t.pct > 0 ? `<span class="src-tag">${esc(t.pct)}% от дохода</span>` : "",
+      t.from ? `<span class="src-tag carry">↪ из ${esc(monthLabel(t.from))}</span>` : ""
+    ].filter(Boolean).join("");
+    const amt = closed ? `<b class="ok">✓ ${fmt(p)}</b>` : `<b>${p ? fmt(p) : "—"}</b>`;
     return `<div class="task${closed ? " closed" : ""}" data-id="${esc(t.id)}">
-      <input type="checkbox" ${closed ? "checked" : ""} ${closed && !t.done ? "disabled" : ""} onchange="toggleDone(tid(this), this.checked)" aria-label="Готово">
+      <input type="checkbox" ${closed ? "checked" : ""} onchange="toggleDone(tid(this), this.checked)" aria-label="Готово">
       <div class="tbody" onclick="openTaskModal(tid(this))">
         <div class="ttl">${esc(t.title)}</div>
         ${tags ? `<div class="tmeta">${tags}</div>` : ""}
@@ -628,13 +421,23 @@
       <div class="tamt" onclick="openTaskModal(tid(this))">${amt}</div>
     </div>`;
   }
+  function findTask(id) {
+    for (const s of P.sections) { const i = s.tasks.findIndex(t => t.id === id); if (i >= 0) return { sec: s, task: s.tasks[i], idx: i }; }
+    return null;
+  }
+  function toggleKind(id) { const f = findTask(id); if (!f) return; f.task.kind = taskKind(f.task) === "in" ? "out" : "in"; persist(); render(); }
+  // Галочка = оплачено на сумму плана
+  function toggleDone(id, val) {
+    const f = findTask(id); if (!f) return;
+    f.task.done = !!val;
+    snd(val ? "done" : "undo");
+    persist(); render();
+  }
 
-  // Общий котёл из «Финансов»: баланс кошелька и его движение за месяц ym (какой кошелёк — в настройках плана)
-  const potWalletInfo = ym => Plan.potWalletInfo(ym, AppStorage.get("plan_cfg", {}) || {}, State.getWallets() || {}, State.getOps() || []);
   function updateTotals() {
-    const CP = Plan.carryPreview(plans, P.ym, OPS), T = Plan.totals(P, OPS, P.carry ? CP : null);
-    updateCarry(CP);
-    const exp = P.sections.flatMap(s => s.tasks.filter(t => !Plan.isIncTask(t, s))), nDone = exp.filter(isClosed).length;
+    const T = Plan.totals(P);
+    const exp = P.sections.filter(Plan.isExpSec).flatMap(s => s.tasks);
+    const nDone = exp.filter(isDone).length;
     const allPaid = T.plan > 0 && T.left <= 0;
     $("sum").classList.toggle("done", allPaid);
     $("sumLabel").textContent = allPaid ? "Всё оплачено 🎉" : "Осталось заплатить";
@@ -644,621 +447,277 @@
     $("sumCnt").textContent = exp.length ? `Закрыто ${nDone} из ${exp.length}` : "";
     $("sumInc").style.display = T.hasInc ? "" : "none";
     if (T.hasInc) $("sumInc").textContent = `💵 Доходы: получено ${fmt(T.incFact)} из ${fmt(T.incPlan)} · после платежей по плану останется ${fmt(T.balance)} лей`;
-    // Состав суммы расходов: по блокам (чтобы сразу видно, откуда большая цифра)
+
+    const row = (a, b, extra) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:4px;${extra || ""}"><span>${a}</span><b style="display:inline;font-size:14px">${b}</b></div>`;
     $("totBreak").innerHTML = P.sections.map(sec => {
-      const p = sec.tasks.filter(t => !Plan.isIncTask(t, sec)).reduce((a, t) => a + num(t.plan), 0);
-      return p > 0 ? `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:4px"><span>${esc(sec.title)}</span><b style="display:inline;font-size:14px">${fmt(p)}</b></div>` : "";
-    }).join("") + `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:6px;border-top:1px solid var(--border);padding-top:4px"><span>Итого расходы (план)</span><b style="display:inline;font-size:14px">${fmt(T.plan)}</b></div>`;
-    const d = T.diff;
-    $("totDiff").textContent = (d > 0 ? "+" : "") + fmt(d) + " лей";
-    $("totDiffWrap").classList.toggle("plus", d <= 0);   // потратили не больше плана — это хорошо
+      if (!Plan.isExpSec(sec)) return "";
+      const p = sec.tasks.reduce((a, t) => a + num(t.plan), 0);
+      return p > 0 ? row(esc(sec.title), fmt(p)) : "";
+    }).join("") + row("Итого расходы (план)", fmt(T.plan), "margin-top:6px;border-top:1px solid var(--border);padding-top:4px");
 
-    // Общий котёл и «мои»: остаток = внесено/получено − потрачено (по факту)
-    const potSec = T.hasPotSection, pw = potWalletInfo(P.ym);
-    $("totPotWrap").style.display = (potSec || pw) ? "" : "none";
-    if (potSec || pw) {
-      $("totPot").textContent = fmt(T.pot.in - T.pot.out) + " лей";
-      $("totPotWrap").classList.toggle("neg", T.pot.in - T.pot.out < 0);
-      $("totPotSub").textContent = `по плану: внесено ${fmt(T.pot.in)} · потрачено ${fmt(T.pot.out)} из ${fmt(T.pot.outPlan)}` +
-        (pw ? `. Кошелёк «${pw.w}»: сейчас ${fmt(pw.bal)}, за месяц пришло ${fmt(pw.inn)}, ушло ${fmt(pw.out)}` : "");
-    }
-    // Крупные итоги котла и «моих» в главной карточке
-    {
-      const showPot = !!(potSec || pw), showMine = !!T.hasInc;
-      $("pairs").style.display = showPot || showMine ? "" : "none";
-      $("pairPot").style.display = showPot ? "" : "none";
-      $("pairMine").style.display = showMine ? "" : "none";
-      $("pairs").style.gridTemplateColumns = showPot && showMine ? "1fr 1fr" : "1fr";
-      if (showPot) {
-        // Крупная цифра — по плану: внесено − уже заплачено из котла. Реальный остаток кошелька котла (если выбран) — мелким шрифтом.
-        const bal = T.pot.in - T.pot.out;
-        $("pairPotV").textContent = fmt(bal) + " лей"; $("pairPotV").classList.toggle("neg", bal < 0);
-        $("pairPotS").textContent = `внесено ${fmt(T.pot.in)} · ещё заплатить ${fmt(Math.max(0, T.pot.outPlan - T.pot.out))}` + (pw ? ` · в кошельке «${pw.w}» ${fmt(pw.bal)}` : "");
-      }
-      if (showMine) {
-        const m = T.mine.in - T.mine.out;
-        $("pairMineV").textContent = fmt(m) + " лей"; $("pairMineV").classList.toggle("neg", m < 0);
-        $("pairMineS").textContent = `получено ${fmt(T.mine.in)} · потрачено ${fmt(T.mine.out)}`;
-      }
-    }
-    $("totMineWrap").style.display = T.hasInc ? "" : "none";
-    if (T.hasInc) {
-      $("totMine").textContent = fmt(T.mine.in - T.mine.out) + " лей";
-      $("totMineWrap").classList.toggle("neg", T.mine.in - T.mine.out < 0);
-      $("totMineSub").textContent = `получено ${fmt(T.mine.in)} · потрачено ${fmt(T.mine.out)} из ${fmt(T.mine.outPlan)}`;
-    }
+    const showPot = T.hasFund, showMine = T.hasInc || T.hasFund;
+    const fundsHtml = T.funds.map(f => `<div class="fundrow"><span>${esc(f.title)}</span><b class="${f.bal >= 0 ? "pos" : "neg"}">${fmt(f.bal)}</b></div>`).join("");
+    $("totPotWrap").style.display = showPot ? "" : "none";
+    $("totPot").innerHTML = fundsHtml;
+
+    const m = T.mine.in - T.mine.out - T.mine.saved;
+    const sub = `получено ${fmt(T.mine.in)} · потрачено ${fmt(T.mine.out)}` + (T.mine.saved ? ` · в фонды ${fmt(T.mine.saved)}` : "");
+    $("totMineWrap").style.display = showMine ? "" : "none";
+    $("totMine").textContent = fmt(m) + " лей";
+    $("totMineWrap").classList.toggle("neg", m < 0);
+    $("totMineSub").textContent = sub;
+
+    $("pairs").style.display = showPot || showMine ? "" : "none";
+    $("pairPot").style.display = showPot ? "" : "none";
+    $("pairMine").style.display = showMine ? "" : "none";
+    $("pairs").style.gridTemplateColumns = showPot && showMine ? "1fr 1fr" : "1fr";
+    const totalFunds = T.funds.reduce((a, f) => a + f.bal, 0);
+    $("pairPotV").textContent = fmt(totalFunds) + " лей";
+    $("pairPotV").classList.toggle("neg", totalFunds < 0);
+    $("pairPotS").innerHTML = fundsHtml;
+    $("pairMineV").textContent = fmt(m) + " лей";
+    $("pairMineV").classList.toggle("neg", m < 0);
+    $("pairMineV").classList.toggle("pos", m > 0);
+    $("pairMineS").textContent = sub;
   }
 
-  // Остаток прошлого месяца: переключатель «включать в этот месяц или нет»
-  function updateCarry(CP) {
-    const row = $("carryRow");
-    if (!CP.from) { row.style.display = "none"; return; }
-    row.style.display = "";
-    $("carryChk").checked = !!P.carry;
-    const parts = [];
-    if (CP.mine) parts.push(`мои ${CP.mine > 0 ? "+" : "−"}${fmt(Math.abs(CP.mine))}`);
-    if (CP.pot) parts.push(`котёл ${CP.pot > 0 ? "+" : "−"}${fmt(Math.abs(CP.pot))}`);
-    $("carryTxt").innerHTML = `<b>↪ Включать остаток прошлого месяца</b><br>${esc(monthLabel(CP.from))}: ${parts.join(" · ") || "остатка нет"}` +
-      `<br><span style="color:var(--text-dim)">${P.carry ? "включён в доходы и в «мои»/«котёл»" : "не включён — месяц считается с нуля"}</span>`;
-  }
-  function setCarry(v) { P.carry = !!v; persist(); render(); }
-
-  function findTask(id) {
-    for (const s of P.sections) {
-      const i = s.tasks.findIndex(t => t.id === id);
-      if (i >= 0) return { sec: s, task: s.tasks[i], idx: i };
-    }
-    return null;
-  }
-
-  // Галочка: если факт вводится вручную и пуст — ставим факт = плану (с пометкой factAuto).
-  // При снятии галочки такой факт сбрасывается.
-  // Взнос в котёл (задача в доходном блоке котла): при галочке предлагаем реально зачислить сумму в кошелёк котла из настроек Плана
-  let potPending = null;
-  function potWalletName() { const w = (AppStorage.get("plan_cfg", {}) || {}).potWallet, ws = State.getWallets() || {}; return w && w in ws ? w : ""; }
-  // Привязка взноса к операции действительна, только если эта операция существует и это зачисление именно в кошелёк котла
-  // (номер операции мог остаться от удалённой/другой операции — тогда «внесено» считалось бы, а деньги в кошелёк не попали).
-  function potOpValid(t) {
-    if (t.potOp == null) return false;
-    const w = potWalletName(); if (!w) return false;
-    const z = (State.getOps() || []).find(x => x && String(x.id) === String(t.potOp));
-    return !!z && ((z.tip === "Доход" && z.koshel === w) || (z.tip === "Перевод" && z.kuda === w));
-  }
-  function isPotFill(t, sec) { return Calc.isPotSection(sec) && Calc.isIncomeTask(t, sec) && (Calc.isIncomeSection(sec) || sec.mixed) && !isAuto(t); }
-  function potMarkDone(id, amount, opId) {
-    const f = findTask(id); if (!f) return;
-    const t = f.task; t.done = true;
-    if (amount != null) { t.fact = amount; delete t.factAuto; if (opId != null) t.potOp = opId; }
-    else if (!num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
-    persist(); render();
-  }
-  function potAsk(f) {
-    const t = f.task, w = potWalletName(), ws = State.getWallets() || {};
-    potPending = t.id;
-    $("potInfo").textContent = `«${t.title}» — зачислить в кошелёк «${w}», чтобы остаток котла в «Финансах» совпал с планом.`;
-    $("potAmt").value = num(t.plan) || "";
-    $("potFrom").innerHTML = `<option value="">💸 Пришли со стороны (приход)</option>` +
-      Object.keys(ws).filter(k => k !== w).map(k => `<option value="${esc(k)}">↔ Перевод из «${esc(k)}» (${fmt(ws[k])})</option>`).join("");
-    $("potErr").textContent = "";
-    $("potModal").classList.add("on");
-  }
-  function potClose() { $("potModal").classList.remove("on"); potPending = null; }
-  function potCancel() { potClose(); render(); }
-  function potMarkOnly() { const id = potPending; potClose(); potMarkDone(id); }
-  function potConfirm() {
-    const id = potPending, f = findTask(id); if (!f) return potClose();
-    const amount = UI.r2(num($("potAmt").value)), from = $("potFrom").value, to = potWalletName();
-    if (!(amount > 0)) { $("potErr").textContent = "Введите сумму больше нуля"; return; }
-    try {
-      const opId = from
-        ? FinanceAPI.transfer({ fromWallet: from, toWallet: to, amount, note: f.task.title })
-        : FinanceAPI.receive({ wallet: to, amount, category: "Перевод для коммунальных", addCategory: true, note: f.task.title });
-      potClose(); potMarkDone(id, amount, opId);
-    } catch (e) { $("potErr").textContent = e.message || String(e); }
-  }
-  const global_snd = () => typeof Sound !== "undefined";
-  function toggleDone(id, val) {
-    const f = findTask(id);
-    if (!f) return;
-    const t = f.task;
-    if (t.potOp != null && !potOpValid(t)) { delete t.potOp; delete t.potOpAmt; }   // «битая» привязка: не трогаем чужую операцию и спрашиваем про зачисление заново
-    if (val && !t.done && potWalletName() && isPotFill(t, f.sec) && !t.potOp) { potAsk(f); return; }
-    if (!val && t.potOp) {
-      if (FinanceAPI.exists(t.potOp)) {
-        if (!confirm("Снять отметку и отменить зачисление в кошелёк котла?")) { render(); return; }   // отказ: ничего не меняем, привязка к операции остаётся (иначе повторная галочка зачислит взнос второй раз)
-        try { FinanceAPI.undo(t.potOp); } catch (e) { Sound.play("err"); alert(e.message || String(e)); render(); return; }
-        t.fact = 0;
-      }
-      delete t.potOp;
-    }
-    t.done = val;
-    if (global_snd()) Sound.play(val ? "done" : "undo");
-    if (!isAuto(t)) {
-      if (val && !num(t.fact) && num(t.plan) > 0) { t.fact = num(t.plan); t.factAuto = true; }
-      else if (!val && t.factAuto) { t.fact = 0; delete t.factAuto; }
-    }
-    persist(); render();
-  }
-
-  // ---- Блоки ----
+  /* ===== Блоки ===== */
   let editingSecKey = null;
   function openSectionModal(key) {
     editingSecKey = key || null;
     const sec = key ? P.sections.find(s => s.key === key) : null;
     $("secModalTitle").textContent = sec ? "Блок" : "Новый блок";
     $("secName").value = sec ? sec.title : "";
-    $("secType").value = sec && sec.mixed ? "mixed" : sec && sec.income ? "inc" : "out";
-    $("secPot").checked = !!(sec && Calc.isPotSection(sec));
+    $("secType").value = sec && sec.fund ? "fund" : sec && sec.income ? "inc" : "out";
+    $("secPayFrom").innerHTML = `<option value="">👤 Из кармана</option>` + P.sections.filter(f => isFundSec(f) && f !== sec)
+      .map(f => `<option value="${esc(f.key)}"${sec && sec.payFrom === f.key ? " selected" : ""}>🏦 ${esc(f.title)}</option>`).join("");
     secTypeChanged();
     $("secRec").checked = !!(sec && sec.rec);
-    $("secPull").style.display = sec && sec.rec && plans[addMonth(P.ym, -1)] ? "" : "none";
-    $("secDel").style.display = sec && P.sections.length > 1 ? "" : "none";
+    $("secDel").style.display = sec ? "" : "none";
     $("secErr").textContent = "";
     $("secModal").classList.add("on");
     if (!sec) setTimeout(() => $("secName").focus(), 100);
   }
   function secTypeChanged() {
-    const mixed = $("secType").value === "mixed";
-    if (mixed) $("secPot").checked = true;
-    $("secPot").disabled = mixed;
-    $("secMixedHint").style.display = mixed ? "" : "none";
+    const t = $("secType").value;
+    $("secPayWrap").style.display = t === "out" ? "" : "none";
+    $("secFundHint").style.display = t === "fund" ? "" : "none";
   }
   function closeSectionModal() { $("secModal").classList.remove("on"); editingSecKey = null; }
   function saveSection() {
     const title = $("secName").value.trim();
     if (!title) { $("secErr").textContent = "Введите название"; return; }
     let sec = editingSecKey ? P.sections.find(s => s.key === editingSecKey) : null;
-    if (!sec) { sec = { key: "s_" + Date.now(), title, tasks: [] }; P.sections.push(sec); }
+    if (!sec) { sec = { key: "s_" + newId(), title, tasks: [] }; P.sections.push(sec); }
     sec.title = title;
     const typ = $("secType").value;
-    if (typ === "mixed") sec.mixed = true; else delete sec.mixed;
-    sec.income = typ === "inc";   // false задан явно: блок «Зарплата сотрудникам» не превратится в доходы по названию
-    sec.pot = typ === "mixed" ? true : $("secPot").checked;
+    if (typ === "fund") { sec.fund = true; sec.income = false; delete sec.payFrom; }
+    else if (typ === "inc") { sec.income = true; delete sec.fund; delete sec.payFrom; }
+    else { sec.income = false; delete sec.fund; const pf = $("secPayFrom").value; if (pf) sec.payFrom = pf; else delete sec.payFrom; }
+    if (typ !== "fund") P.sections.forEach(s => { if (s.payFrom === sec.key) delete s.payFrom; });
     if ($("secRec").checked) sec.rec = true; else delete sec.rec;
     persist(); closeSectionModal(); render();
   }
   function deleteSection() {
     const sec = P.sections.find(s => s.key === editingSecKey);
-    if (!sec || P.sections.length < 2) return;
+    if (!sec) return;
     if (!confirm(`Удалить блок «${sec.title}» и задачи в нём (${sec.tasks.length})?`)) return;
-    sec.tasks.forEach(t => { if (t.fin || t.sc) (P.finOff = P.finOff || []).push(t.id); });   // автозадачи не должны появиться снова
-    clearLinksOf(sec.tasks);
     P.sections = P.sections.filter(s => s !== sec);
+    P.sections.forEach(s => { if (s.payFrom === sec.key) delete s.payFrom; });
     persist(); closeSectionModal(); render();
   }
-  // Снять привязки операций у удаляемых задач (иначе в журнале остаются «осиротевшие» метки pt)
-  function clearLinksOf(tasks) {
-    const keys = new Set(tasks.map(t => P.ym + "|" + t.id)), ops = State.getOps();
-    let ch = false;
-    ops.forEach(z => { if (z && z.pt && keys.has(z.pt)) { delete z.pt; ch = true; } });
-    if (ch) State.setOps(ops);
-  }
-  function deleteTask() {
-    const f = editingTaskId ? findTask(editingTaskId) : null;
-    if (!f || !confirm(`Удалить «${f.task.title}»?`)) return;
-    if (f.task.fin || f.task.sc) (P.finOff = P.finOff || []).push(f.task.id);
-    clearLinksOf([f.task]);
-    f.sec.tasks.splice(f.idx, 1);
-    persist(); closeTaskModal(); render();
-  }
 
-  // ---- Задача ----
-  // Подпись блока в списке: доход / из котла
-  const secTag = s => s.mixed ? " · фонд" : Calc.isIncomeSection(s) ? (Calc.isPotSection(s) ? " · взносы в котёл" : " · доход") : s.pot ? " · из общего котла" : "";
-  function fillSections(selId, selected) {
-    $(selId).innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}${selId === "tSection" ? esc(secTag(s)) : ""}</option>`).join("") +
-      (selId === "tSection" && !P.sections.some(s => s.pot && !Calc.isIncomeSection(s)) ? `<option value="__pot">➕ Новый блок «Оплата из общего котла»</option>` : "");
+  /* ===== Задача ===== */
+  const secTag = s => s.fund ? " · кошелёк" : s.income ? " · доход" : Plan.secPayFrom(P, s) ? " · из фонда" : "";
+  function fillSections(selected) {
+    $("tSection").innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}${esc(secTag(s))}</option>`).join("") +
+      `<option value="__new">➕ Новый блок…</option>`;
   }
-  // «Чьи деньги» ↔ «Блок»: выбор котла переносит задачу в расходный блок котла (при его отсутствии — создаст), «мои» — в обычный расходный блок
-  const isPotOutSec = s => !!s && !!s.pot && !Calc.isIncomeSection(s);
-  const isMineOutSec = s => !!s && !s.pot && !Calc.isIncomeSection(s);
   function syncFrom() {
-    const v = $("tSection").value, s = P.sections.find(x => x.key === v), inc = !!s && Calc.isIncomeSection(s);
-    $("tDirWrap").style.display = s && s.mixed ? "block" : "none";
-    $("tFrom").disabled = inc || !!(s && s.mixed);
-    $("tFrom").value = v === "__pot" || isPotOutSec(s) ? "pot" : "mine";
-    $("tFromHint").textContent = s && s.mixed ? "Это фонд — внесено или потрачено выбирается ниже." : inc ? "Это блок доходов — выбор не нужен." : $("tFrom").value === "pot" ? "Платёж идёт из общего котла: уменьшает остаток котла, а не ваши деньги." : "";
+    const s = P.sections.find(x => x.key === $("tSection").value);
+    $("tFundWrap").style.display = s && s.fund ? "block" : "none";
+    $("tWhoWrap").style.display = $("tFundDir").value === "in" ? "" : "none";
   }
-  function fromChanged() {
-    const want = $("tFrom").value, cur = P.sections.find(x => x.key === $("tSection").value);
-    const target = want === "pot" ? (P.sections.find(isPotOutSec) ? P.sections.find(isPotOutSec).key : "__pot") : (P.sections.find(s => isMineOutSec(s) && s.key !== FIN_KEY) || P.sections.find(isMineOutSec) || {}).key;
-    if (target) $("tSection").value = target;
-    syncFrom();
+  function pctChanged(v, keep) {
+    if (v != null) $("tPct").value = v;
+    const p = num($("tPct").value), mode = $("tPctBase").value;
+    if (!(p > 0)) { $("tPctHint").textContent = ""; return; }
+    const base = Plan.pctBase(P, mode), amt = Math.round(base * p / 100);
+    if (base > 0) {
+      if (!keep) $("tPlan").value = amt;
+      $("tPctHint").textContent = `${p}% от ${fmt(base)} = ${fmt(amt)}. Сумма пересчитывается сама, если доходы изменятся.`;
+    } else $("tPctHint").textContent = "Доходов пока нет — сумма посчитается, когда они появятся.";
   }
-  function srcChanged() {
-    const v = $("tSrc").value;
-    $("tCatWrap").style.display = v === "cat" || v === "debt" || v === "inc" ? "block" : "none";
-    $("tCat").placeholder = v === "debt" ? "Имя из долгов, например Иван" : v === "inc" ? "Категория дохода, например Зарплата" : "Категория, например Топливо";
-    $("tFactWrap").style.display = v === "manual" ? "block" : "none";
-  }
-  // «Месяц бюджета»: календарь (любой месяц и год). Пусто = «как у плана».
-  function fillBudgetMonths(cur) { $("tBm").value = cur && cur !== P.ym ? cur : ""; }
+  function pctClear() { $("tPct").value = ""; $("tPctHint").textContent = ""; }
   function openTaskModal(id, secKey) {
     editingTaskId = id;
     const f = id ? findTask(id) : null;
     if (id && !f) return;
-    const cats = (State.getCategories() || {}).expense || [];
-    $("catList").innerHTML = cats.concat(["Топливо"]).map(c => `<option value="${esc(c)}">`).join("");
-
     $("taskModalTitle").textContent = id ? "Изменить задачу" : "Новая задача";
     $("tTitle").value = f ? f.task.title : "";
     $("tNote").value = f ? (f.task.note || "") : "";
     $("tPlan").value = f ? (f.task.plan || "") : "";
-    $("tFact").value = f ? (f.task.fact || "") : "";
-    $("tOff").checked = !!(f && f.task.offPot);
-    fillBudgetMonths(f && f.task.bm);
-    $("tBud").value = f && (f.task.bud === "on" || f.task.bud === "off") ? f.task.bud : "";
-    // Автозадачи «Финансов»/«Скутера» создаются сами: правится только сумма, месяц бюджета и блок
-    const lock = !!(f && (f.task.fin || f.task.sc));
-    ["tTitle", "tNote", "tSrc", "tCat", "tOff"].forEach(x => $(x).disabled = lock);
-    $("tDel").style.display = id ? "" : "none";
-    $("tMore").open = !!(f && (f.task.note || (f.task.src && f.task.src !== "manual") || f.task.offPot));
-    const src = f && f.task.src ? f.task.src : "manual";
-    $("tSrc").value = src.startsWith("cat:") ? "cat" : src.startsWith("debt:") ? "debt" : src.startsWith("inc:") ? "inc" : src;
-    $("tCat").value = src.startsWith("cat:") || src.startsWith("debt:") || src.startsWith("inc:") ? src.slice(src.indexOf(":") + 1) : "";
-    srcChanged();
-    updateLinkUi();
-    fillSections("tSection", f ? f.sec.key : (secKey || P.sections[0].key));
-    $("tDir").value = f && f.task.dir === "in" ? "in" : "out";
+    fillSections(f ? f.sec.key : (secKey || (P.sections[0] && P.sections[0].key) || "__new"));
+    if (!P.sections.length) $("tSection").value = "__new";
+    $("tFundDir").value = f ? taskKind(f.task) : "in";
+    $("tWho").value = f && f.task.who === "other" ? "other" : "me";
     $("tPct").value = f && f.task.pct > 0 ? f.task.pct : "";
     $("tPctBase").value = f && f.task.pctBase === "fact" ? "fact" : "plan";
-    $("tPctBox").style.display = f && (f.task.fin || f.task.sc) ? "none" : "";
     pctChanged(null, true);
     syncFrom();
+    $("tDel").style.display = id ? "" : "none";
     $("tErr").textContent = "";
+    $("tMore").open = !!(f && f.task.note);
     $("taskModal").classList.add("on");
     if (!id) setTimeout(() => $("tTitle").focus(), 100);
   }
   function closeTaskModal() { $("taskModal").classList.remove("on"); editingTaskId = null; }
-
-  // ---------- Привязка конкретных операций к задаче ----------
-  let linkSel = new Set(), linkCands = [], linkTaskId = null;   // linkTaskId — задача, для которой открыт выбор (не зависит от окна задачи)
-  const linkKey = id => P.ym + "|" + id;
-  function updateLinkUi() {
-    const id = editingTaskId, n = id ? OPS.filter(o => o.pt === linkKey(id)).length : 0;
-    $("tLinkBtn").style.display = id ? "block" : "none";
-    $("tFact").disabled = n > 0;
-    $("tLinkHint").textContent = id ? (n ? `Выбрано операций: ${n}. «Оплачено» считается по ним.` : "") : "Операции можно выбрать после сохранения задачи.";
-  }
-  function openLinkPicker() {
-    const id = editingTaskId;
-    if (!id) return;
-    linkTaskId = id;
-    const f = findTask(id), key = linkKey(id);
-    $("linkTitle").textContent = "Операции: " + (f ? f.task.title : "");
-    OPS = planOps();
-    const d = new Date(P.ym + "-01T00:00:00"); d.setMonth(d.getMonth() - 2);
-    const from = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01";
-    linkCands = OPS.filter(o => o.oid != null && (o.pt === key || o.raw.slice(0, 10) >= from))
-      .sort((a, b) => b.raw.localeCompare(a.raw)).slice(0, 400);
-    linkSel = new Set(linkCands.filter(o => o.pt === key).map(o => String(o.oid)));
-    $("linkQ").value = "";
-    const inc = !!(f && (isIncSec(f.sec) || (f.sec.mixed && f.task.dir === "in")));
-    $("linkType").value = inc ? "inc" : "out";
-    $("linkSalBtn").style.display = inc ? "block" : "none";
-    renderLinkList();
-    $("linkModal").classList.add("on");
-  }
-  function renderLinkList() {
-    const q = $("linkQ").value.trim().toLowerCase(), key = linkKey(linkTaskId);
-    const tp = $("linkType").value;
-    const rows = linkCands.filter(o => (tp === "all" || (tp === "inc") === (o.type === "inc")) && (!q || (String(o.cat || o.name || "") + " " + String(o.note || "")).toLowerCase().includes(q))).slice(0, 150);
-    $("linkList").innerHTML = rows.map(o => {
-      const inc = o.type === "inc", other = o.pt && o.pt !== key;
-      const title = o.cat || o.name || o.tip || "Операция";
-      const dt = o.raw.slice(8, 10) + "." + o.raw.slice(5, 7) + " " + o.raw.slice(11, 16);
-      return `<label class="lrow"><input type="checkbox" ${linkSel.has(String(o.oid)) ? "checked" : ""} onchange="toggleLink('${esc(String(o.oid))}', this.checked)">
-        <span><b>${esc(title)}</b><small>${esc(dt)}${o.note ? " · " + esc(o.note) : ""}${other ? " · 🔗 уже в другой задаче" : ""}</small></span>
-        <span class="am ${inc ? "ok" : ""}">${inc ? "+" : "−"}${fmt(o.s)}</span></label>`;
-    }).join("") || `<div class="hint" style="padding:12px">Операций не найдено</div>`;
-    updateLinkSum();
-  }
-  function updateLinkSum() {
-    const sum = linkCands.filter(o => linkSel.has(String(o.oid))).reduce((a, o) => a + o.s, 0);
-    $("linkSum").textContent = linkSel.size ? `Выбрано: ${linkSel.size} · сумма ${fmt(Math.round(sum))}` : "Ничего не выбрано";
-  }
-  // Выплаты зарплаты за прошлый месяц (ref.t === "salary") — для декабрьского плана это ноябрьская зарплата
-  function pickSalary() {
-    const d = new Date(P.ym + "-01T00:00:00"); d.setMonth(d.getMonth() - 1);
-    const prev = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-    const hit = linkCands.filter(o => o.ref && o.ref.t === "salary" && o.ref.ym === prev);
-    hit.forEach(o => linkSel.add(String(o.oid)));
-    renderLinkList();
-    Notify.show(hit.length ? `💼 Выбрано выплат: ${hit.length}` : "Выплат зарплаты за прошлый месяц не нашёл");
-  }
-  function toggleLink(oid, on) { if (on) linkSel.add(oid); else linkSel.delete(oid); updateLinkSum(); }
-  function clearLinks() { linkSel.clear(); renderLinkList(); }
-  function closeLinkPicker() { $("linkModal").classList.remove("on"); }
-  function saveLinks() {
-    if (!linkTaskId) { closeLinkPicker(); return; }
-    const key = linkKey(linkTaskId), ops = State.getOps();
-    ops.forEach(z => {
-      if (!z || z.id == null) return;
-      if (linkSel.has(String(z.id))) z.pt = key; else if (z.pt === key) delete z.pt;
-    });
-    State.setOps(ops);
-    OPS = planOps();
-    closeLinkPicker(); if (editingTaskId) updateLinkUi(); render();
-    Notify.show(linkSel.size ? `🔗 Привязано операций: ${linkSel.size}` : "Привязка снята");
-  }
-
   function saveTask() {
     const title = $("tTitle").value.trim();
     if (!title) { $("tErr").textContent = "Введите название"; return; }
     const f = editingTaskId ? findTask(editingTaskId) : null;
     if (editingTaskId && !f) { closeTaskModal(); return; }
-    const lock = !!(f && (f.task.fin || f.task.sc));
     const plan = Math.max(0, Math.round(num($("tPlan").value)));
-    let data;
-    if (lock) {
-      data = { plan };
-      if (plan !== num(f.task.plan)) data.planEdited = true;
-    } else {
-      let src = $("tSrc").value;
-      if (src === "cat" || src === "debt" || src === "inc") {
-        const c = $("tCat").value.trim();
-        if (!c) { $("tErr").textContent = (src === "debt" ? "Укажите имя" : "Укажите категорию") + " (в «Дополнительно»)"; $("tMore").open = true; return; }
-        src = src + ":" + c;
-      }
-      // Если «оплачено» считается по выбранным операциям, поле заблокировано: значение не трогаем
-      data = { title, src, note: $("tNote").value.trim(), plan,
-        fact: src !== "manual" ? 0 : $("tFact").disabled ? num(f && f.task.fact) : Math.max(0, Math.round(num($("tFact").value))) };
-    }
-    const off = lock ? !!f.task.offPot : $("tOff").checked, bm = $("tBm").value, bud = $("tBud").value;
     let sec = P.sections.find(s => s.key === $("tSection").value);
-    if (!sec && $("tSection").value === "__pot") { sec = { key: "s_pot_" + Date.now(), title: "🏠 Оплата из общего котла", income: false, pot: true, tasks: [] }; P.sections.push(sec); }
-
-    const pct = Math.max(0, num($("tPct").value)), pctBase = $("tPctBase").value;
-    const dir = sec && sec.mixed ? $("tDir").value : "";   // направление только у задач фонда
-    if (f) {
-      if (!lock && data.src === "manual" && data.fact !== num(f.task.fact)) delete f.task.factAuto;
-      if (f.sec !== sec) { f.sec.tasks.splice(f.idx, 1); sec.tasks.push({ ...f.task, ...data }); }
-      else Object.assign(f.task, data);
-      const saved = findTask(editingTaskId);
-      if (saved) {
-        if (off) saved.task.offPot = true; else delete saved.task.offPot;
-        if (bm && bm !== P.ym) saved.task.bm = bm; else delete saved.task.bm;
-        if (bud === "on" || bud === "off") saved.task.bud = bud; else delete saved.task.bud;
-        if (dir === "in") saved.task.dir = "in"; else delete saved.task.dir;
-        if (!lock) { if (pct > 0) { saved.task.pct = pct; if (pctBase === "fact") saved.task.pctBase = "fact"; else delete saved.task.pctBase; } else { delete saved.task.pct; delete saved.task.pctBase; } }
-      }
-    } else {
-      const nt = { id: newId(), done: false, ...data };
-      if (off) nt.offPot = true;
-      if (bm && bm !== P.ym) nt.bm = bm;
-      if (bud === "on" || bud === "off") nt.bud = bud;
-      if (dir === "in") nt.dir = "in";
-      if (pct > 0) { nt.pct = pct; if (pctBase === "fact") nt.pctBase = "fact"; }
-      sec.tasks.push(nt);
+    if (!sec) {
+      const nm = prompt("Название нового блока:", "Мой блок");
+      if (nm === null) return;
+      sec = { key: "s_" + newId(), title: nm.trim() || "Мой блок", income: false, tasks: [] };
+      P.sections.push(sec);
     }
+    const pct = Math.max(0, num($("tPct").value)), pb = $("tPctBase").value;
+    const kind = sec.fund ? ($("tFundDir").value === "out" ? "out" : "in") : "";
+    let t;
+    if (f) {
+      const base = { title, note: $("tNote").value.trim(), plan };
+      if (f.sec !== sec) { f.sec.tasks.splice(f.idx, 1); t = { ...f.task, ...base }; sec.tasks.push(t); }
+      else { t = f.task; Object.assign(t, base); }
+    } else { t = { id: newId(), done: false, title, note: $("tNote").value.trim(), plan }; sec.tasks.push(t); }
+    if (kind) t.kind = kind; else delete t.kind;
+    if (kind === "in" && $("tWho").value === "other") t.who = "other"; else delete t.who;
+    if (pct > 0) { t.pct = pct; if (pb === "fact") t.pctBase = "fact"; else delete t.pctBase; }
+    else { delete t.pct; delete t.pctBase; }
+    persist(); closeTaskModal(); render();
+  }
+  function deleteTask() {
+    const f = editingTaskId ? findTask(editingTaskId) : null;
+    if (!f || !confirm(`Удалить «${f.task.title}»?`)) return;
+    f.sec.tasks.splice(f.idx, 1);
     persist(); closeTaskModal(); render();
   }
 
-  // Умное распознавание: ломбард/кредит/кредитка/топливо + долги людям + ваши категории трат
-  const smartSrc = title => Plan.smartSrc(title, { debts: AppStorage.get("dolgi", []) || [], categories: (State.getCategories() || {}).expense || [], ops: State.getOps() });
-
-  // ---- Добавить списком ----
+  /* ===== Добавить списком ===== */
   function openBulk() {
-    $("bText").value = "";
-    $("bErr").textContent = "";
-    $("bMonth").value = viewYm;
-    $("bReplace").checked = false;
-    fillSections("bSection", P.sections[0].key);
+    $("bText").value = ""; $("bErr").textContent = "";
+    $("bMonth").value = viewYm; $("bReplace").checked = false;
+    $("bSection").innerHTML = P.sections.map(s => `<option value="${esc(s.key)}">${esc(s.title)}</option>`).join("");
     $("bulkModal").classList.add("on");
     setTimeout(() => $("bText").focus(), 100);
   }
   function closeBulk() { $("bulkModal").classList.remove("on"); }
-
-  const parseLine = Plan.parseLine;
-  const parseTaskText = Plan.parseTaskText;
-  const parseChecklist = Plan.parseChecklist;
-
   function saveBulk() {
-    const text = $("bText").value;
-    const parsed = parseChecklist(text);
+    const parsed = Plan.parseChecklist($("bText").value);
     const total = parsed.sections.reduce((a, s) => a + s.tasks.length, 0) + parsed.loose.length;
     if (!total) { $("bErr").textContent = "Не нашёл задач. Пишите: «Название — сумма», по строке на задачу"; return; }
-
-    const ym = $("bMonth").value || viewYm;
-    const replace = $("bReplace").checked;
-    const old = plans[ym];
+    const ym = $("bMonth").value || viewYm, replace = $("bReplace").checked, old = plans[ym];
     const oldCount = old ? old.sections.reduce((a, s) => a + s.tasks.length, 0) : 0;
     if (replace && oldCount && !confirm(`Заменить все задачи в «${monthLabel(ym)}» (${oldCount} шт.)?`)) return;
-
-    if (!old) plans[ym] = Object.assign(blankPlan(ym), { sections: [] });
+    if (!old) plans[ym] = blankPlan(ym);
     const target = plans[ym];
     if (replace) target.sections = [];
-    const mk = t => {
-      const o = { id: newId(), title: t.title, note: t.note || "", plan: t.plan, fact: 0, done: !!t.done, src: smartSrc(t.title) };
-      if (o.done && o.src === "manual" && o.plan > 0) { o.fact = o.plan; o.factAuto = true; }   // «[x]» = оплачено полностью (иначе разница −план)
-      return o;
-    };
-    let linked = 0;
-    parsed.sections.forEach((sc, i) => {
-      const tasks = sc.tasks.map(mk);
-      linked += tasks.filter(t => t.src !== "manual").length;
-      target.sections.push({ key: "s_" + Date.now() + "_" + i, title: sc.title, tasks });
-    });
+    const mk = t => ({ id: newId(), title: t.title, note: t.note || "", plan: t.plan, done: !!t.done });
+    parsed.sections.forEach(sc => target.sections.push({ key: "s_" + newId(), title: sc.title, income: false, tasks: sc.tasks.map(mk) }));
     if (parsed.loose.length) {
       let sec = (ym === viewYm && !replace) ? target.sections.find(x => x.key === $("bSection").value) : null;
-      sec = sec || target.sections[0];
-      if (!sec) { sec = { key: "main", title: "📋 Мой план на месяц", tasks: [] }; target.sections.push(sec); }
-      parsed.loose.forEach(t => { const x = mk(t); if (x.src !== "manual") linked++; sec.tasks.push(x); });
+      sec = sec || target.sections.find(Plan.isExpSec);
+      if (!sec) { sec = { key: "s_" + newId(), title: "📋 Мой план на месяц", income: false, tasks: [] }; target.sections.push(sec); }
+      parsed.loose.forEach(t => sec.tasks.push(mk(t)));
     }
-    if (!target.sections.length) target.sections.push({ key: "main", title: "📋 Мой план на месяц", tasks: [] });
-    refreshCarried();
     saveAll();
     viewYm = ym;
-    closeBulk();
-    render();
-    window.scrollTo(0, 0);
-    Notify.show(`✅ ${monthLabel(ym)}: блоков ${parsed.sections.length || 0}, задач ${total}, с автофактом ${linked}`);
+    closeBulk(); render(); window.scrollTo(0, 0);
+    Notify.show(`✅ ${monthLabel(ym)}: блоков ${parsed.sections.length || 0}, задач ${total}`);
   }
 
-  // ---- Месяцы: переключение, перенос невыполненного ----
-  const carryTask = (t, prev) => Plan.carryTask(t, prev, OPS, newId);
-  const carryOver = (prev, ym, withTasks = true) => Plan.carryOver(prev, ym, withTasks, OPS, newId);
-  // Если наступил новый месяц, а плана на него нет — создаём и переносим невыполненное
+  /* ===== Месяцы ===== */
+  // Если наступил новый месяц, а плана на него нет — создаём по настройке (перенос или чистый лист)
   function ensureRollover() {
     const cur = curYm();
     if (plans[cur]) return false;
-    const before = Object.keys(plans).filter(k => k < cur).sort();
-    if (!before.length) { plans[cur] = blankPlan(cur); return true; }
-    if ((AppStorage.get("plan_cfg", {}) || {}).cleanStart) { plans[cur] = Plan.cleanMonth(cur); return true; }   // чистый лист: пропущенные месяцы не создаём
-    let ym = before[before.length - 1];
-    while (ym < cur) {
-      const next = addMonth(ym, 1);
-      if (!plans[next]) plans[next] = carryOver(plans[ym], next);
-      ym = next;
-    }
+    plans[cur] = Plan.buildMonth(plans, cur, startMode(), newId);
     return true;
   }
-  function createMonth(ym, carry = true) {
-    if (!plans[ym]) {
-      OPS = planOps();
-      const prevKeys = Object.keys(plans).filter(k => k < ym).sort();
-      plans[ym] = carry === "clean" ? Plan.cleanMonth(ym)
-        : prevKeys.length ? carryOver(plans[prevKeys[prevKeys.length - 1]], ym, carry) : blankPlan(ym);
-      if (ym >= curYm()) { syncFinance(ym); syncScooter(ym); }
-      saveAll();
-    }
-    viewYm = ym;
-    render();
+  function createMonth(ym, carry) {
+    if (!plans[ym]) { plans[ym] = Plan.buildMonth(plans, ym, carry, newId); saveAll(); }
+    viewYm = ym; render();
   }
-  // Шаг строго на соседний календарный месяц; если его нет — вперёд предлагаем создать
   function shiftMonth(dir) {
-    if (global_snd()) Sound.play("flip");
+    snd("flip");
     const target = addMonth(viewYm, dir);
     if (plans[target]) { viewYm = target; render(); window.scrollTo(0, 0); return; }
-    if (dir > 0) { askCreate(target); return; }
-    // назад: ближайший существующий более ранний месяц
+    if (dir > 0) { if (startMode() === "clean") createMonth(target, "clean"); else askCreate(target); return; }
     const earlier = Object.keys(plans).filter(k => k < viewYm).sort().pop();
     if (earlier) { viewYm = earlier; render(); window.scrollTo(0, 0); }
     else Notify.show("Раньше месяцев нет");
   }
   function goCurrent() { viewYm = curYm(); render(); window.scrollTo(0, 0); }
-
-  const planStats = pl => Plan.stats(pl, OPS);
-
   function openMonths() {
-    OPS = planOps();
     const cur = curYm();
     $("monthsList").innerHTML = Object.keys(plans).sort().reverse().map(k => {
-      const st = planStats(plans[k]);
+      const st = Plan.stats(plans[k]);
       const tag = k === cur ? "текущий" : k < cur ? "история" : "впереди";
-      return `<div class="mrow ${k === viewYm ? "on" : ""}" onclick="openMonth('${k}')">
+      return `<div class="mrow ${k === viewYm ? "on" : ""}" data-ym="${esc(k)}" onclick="openMonth(this.dataset.ym)">
         <div><b>${esc(monthLabel(k))}</b><div class="hint">${tag} · выполнено ${st.d} из ${st.n}</div></div>
-        <div class="mrow-r">${fmt(st.f)} / ${fmt(st.p)}${k !== cur ? `<button class="mdel" onclick="event.stopPropagation();deleteMonth('${k}')">🗑</button>` : ""}</div></div>`;
+        <div class="mrow-r">${fmt(st.f)} / ${fmt(st.p)}${k !== cur ? `<button class="mdel" onclick="event.stopPropagation();deleteMonth(this.closest('[data-ym]').dataset.ym)">🗑</button>` : ""}</div></div>`;
     }).join("");
     $("monthsModal").classList.add("on");
   }
   function closeMonths() { $("monthsModal").classList.remove("on"); }
   function openMonth(k) { viewYm = k; closeMonths(); render(); window.scrollTo(0, 0); }
-  function createNext() {
-    const latest = Object.keys(plans).sort().pop();
-    askCreate(addMonth(latest, 1));
-  }
+  function createNext() { askCreate(addMonth(Object.keys(plans).sort().pop() || curYm(), 1)); }
   let pendingYm = null;
-  function askCreate(ym) {
-    pendingYm = ym;
-    $("createTitle").textContent = `Создать «${monthLabel(ym)}»`;
-    $("createModal").classList.add("on");
-  }
+  function askCreate(ym) { pendingYm = ym; $("createTitle").textContent = `Создать «${monthLabel(ym)}»`; $("createModal").classList.add("on"); }
   function closeCreate() { $("createModal").classList.remove("on"); pendingYm = null; }
-  function doCreate(carry) {
-    const ym = pendingYm;
-    closeCreate(); closeMonths();
-    if (ym) createMonth(ym, carry);
-  }
-
-  // Пометка «перенесено дальше» остаётся, только если в следующих месяцах есть такая задача
-  function refreshCarried() {
-    const keys = Object.keys(plans).sort();
-    keys.forEach(k => plans[k].sections.forEach(sec => sec.tasks.forEach(t => {
-      if (!t.carried) return;
-      const found = keys.some(n => n > k && plans[n].sections.some(s2 => s2.tasks.some(x => x.from === k && x.title === t.title)));
-      if (!found) delete t.carried;
-    })));
-  }
+  function doCreate(carry) { const ym = pendingYm; closeCreate(); closeMonths(); if (ym) createMonth(ym, carry); }
   function deleteMonth(k) {
-    if (k === curYm()) { Sound.play("err"); alert("Текущий месяц удалить нельзя. Можно удалить его задачи."); return; }
+    if (k === curYm()) { snd("err"); alert("Текущий месяц удалить нельзя. Можно удалить его задачи."); return; }
     if (!confirm(`Удалить «${monthLabel(k)}» со всеми делами?\nЭто нельзя отменить.`)) return;
-    delete plans[k];
-    refreshCarried();
-    saveAll();
+    delete plans[k]; saveAll();
     if (viewYm === k) viewYm = curYm();
     openMonths(); render();
   }
 
-  // ---- Настройки ----
+  /* ===== Настройки ===== */
   function openSettings() {
     $("sGoal").value = P.goal || "";
     $("sCheck").value = P.checkpoint || "";
     $("sErr").textContent = "";
-    renderAutoList();
     const cfg = AppStorage.get("plan_cfg", {}) || {};
     $("cfgClean").checked = !!cfg.cleanStart;
     $("cfgKm").value = cfg.scKm != null ? cfg.scKm : "";
     $("cfgDays").value = cfg.scDays != null ? cfg.scDays : "";
-    const vals = AppStorage.get("valyuty", {}) || {};
-    const wl = Object.keys(State.getWallets() || {}).filter(w => !vals[w]);
-    $("cfgPot").innerHTML = `<option value="">— не выбран —</option>` + wl.map(w => `<option value="${esc(w)}"${w === cfg.potWallet ? " selected" : ""}>${esc(w)}</option>`).join("");
     $("setModal").classList.add("on");
   }
   function closeSettings() { $("setModal").classList.remove("on"); }
-  function renderAutoList() {
-    const off = autoOff();
-    const row = (id, title, cls) => `<label class="auto-row ${cls || ""}"><input type="checkbox" ${off.includes(id) ? "" : "checked"} onchange="toggleAuto('${esc(id)}', this.checked)"> ${esc(title)}</label>`;
-    const fin = Calc.finWanted(), sc = Calc.scItems();
-    $("autoList").innerHTML = row("group:fin", "🏦 Подтягивать из «Финансов»") +
-      (fin.length ? fin.map(w => row(w.id, w.title, "auto-sub")).join("") : `<div class="hint auto-sub">Кредитов, карт, ломбарда и регулярных трат пока нет</div>`) +
-      row("group:sc", "🛵 Подтягивать из «Скутера»") + sc.map(w => row(w.id, w.title, "auto-sub")).join("");
-  }
-  function toggleAuto(id, on) {
-    const off = autoOff().filter(x => x !== id);
-    if (!on) off.push(id);
-    AppStorage.set("plan_auto_off", off);
-    syncAllFinance(); persist(); render();
-  }
   function saveSettings() {
     const cfg = {}, km = $("cfgKm").value.trim(), dd = $("cfgDays").value.trim();
     if ($("cfgClean").checked) cfg.cleanStart = true;
     if (km !== "") cfg.scKm = Math.max(0, +km || 0);
     if (dd !== "") cfg.scDays = Math.max(0, +dd || 0);
-    if ($("cfgPot").value) cfg.potWallet = $("cfgPot").value;
     AppStorage.set("plan_cfg", cfg);
     P.goal = $("sGoal").value; P.checkpoint = $("sCheck").value;
-    syncAllFinance(); persist(); closeSettings(); render();
-  }
-  function autoLink() {
-    let n = 0;
-    P.sections.forEach(s => s.tasks.forEach(t => {
-      if (isAuto(t)) return;
-      const src = smartSrc(t.title);
-      if (src !== "manual") { t.src = src; n++; }
-    }));
-    persist(); render();
-    $("sErr").textContent = n ? `Привязано задач: ${n}` : "Подходящих задач не найдено";
+    persist(); closeSettings(); render();
   }
 
-  // Закрытие модалок по клику вне
-  ["taskModal", "potModal", "secModal", "bulkModal", "setModal", "monthsModal", "createModal"].forEach(id =>
+  ["taskModal", "secModal", "bulkModal", "setModal", "monthsModal", "createModal"].forEach(id =>
     $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
 
-  // Обновлять факт при возврате на страницу (данные могли измениться в «Финансах»)
-  function refresh() {
-    OPS = planOps();
-    const a = ensureRollover(), b = syncAllFinance();
-    if (a || b) saveAll();
-    render();
-  }
+  function refresh() { plans = loadAll(); if (ensureRollover()) saveAll(); render(); }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
 
-  OPS = planOps();
   ensureRollover();
-  syncAllFinance();
-  saveAll(); // сразу сохраняем в новом формате (plans)
+  saveAll();
   viewYm = curYm();
   render();
 </script>
