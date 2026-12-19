@@ -221,6 +221,10 @@
     <div class="hint" id="tFromHint"></div>
     <label>Блок</label>
     <select id="tSection" onchange="syncFrom()"></select>
+    <div id="tDirWrap" style="display:none">
+      <label>Направление (фонд)</label>
+      <select id="tDir"><option value="out">➖ Потрачено из фонда</option><option value="in">➕ Внесено в фонд</option></select>
+    </div>
     <details class="more-f" id="tMore">
       <summary>Дополнительно</summary>
       <label>Заметка</label>
@@ -278,7 +282,8 @@
     <label>Название</label>
     <input id="secName" placeholder="Например: Коммунальные">
     <label>Что в блоке</label>
-    <select id="secType"><option value="out">💸 Расходы</option><option value="inc">💵 Доходы</option></select>
+    <select id="secType" onchange="secTypeChanged()"><option value="out">💸 Расходы</option><option value="inc">💵 Доходы</option><option value="mixed">🏦 Фонд (внесено/потрачено — по факту)</option></select>
+    <div class="hint" id="secMixedHint" style="display:none">В фонде у каждой задачи выбирается направление: «внесено» или «потрачено». Менять можно в любой момент — по факту. Итог попадает в «В котле осталось».</div>
     <label class="chk"><input type="checkbox" id="secPot"> Общий котёл (отдельный итог)</label>
     <label class="chk"><input type="checkbox" id="secRec"> 🔁 Повторять задачи блока каждый месяц</label>
     <div class="hint">Новый месяц получит все задачи блока заново (не оплачены, факт 0). Лишнюю задачу удалите в нужном месяце — дальше она подтягиваться не будет.</div>
@@ -553,19 +558,29 @@
     const openAll = rows.filter(r => !r.closed), open = openAll.filter(r => !r.inc), shown = showClosed ? openAll.concat(rows.filter(r => r.closed)) : openAll;
     const planS = rows.filter(r => !r.inc || inc).reduce((a, r) => a + num(r.t.plan), 0), factS = rows.filter(r => !r.inc || inc).reduce((a, r) => a + factOf(r.t), 0);
     const left = open.reduce((a, r) => a + Math.max(0, num(r.t.plan) - factOf(r.t)), 0);
-    const right = inc ? `${fmt(factS)} из ${fmt(planS)}` : left > 0 ? `осталось ${fmt(left)}` : planS > 0 ? "✅ всё оплачено" : "";
-    const body = shown.map(r => taskHtml(r.t, r.inc, r.closed)).join("") ||
+    const fv = t => factOf(t) || (isClosed(t) ? num(t.plan) : 0);
+    const right = sec.mixed ? `+${fmt(rows.filter(r => r.inc).reduce((a, r) => a + fv(r.t), 0))} · −${fmt(rows.filter(r => !r.inc).reduce((a, r) => a + fv(r.t), 0))}`
+      : inc ? `${fmt(factS)} из ${fmt(planS)}` : left > 0 ? `осталось ${fmt(left)}` : planS > 0 ? "✅ всё оплачено" : "";
+    const body = shown.map(r => taskHtml(r.t, r.inc, r.closed, sec.mixed)).join("") ||
       `<div class="empty">${sec.tasks.length ? "Всё закрыто ✅" : "Задач пока нет"}</div>`;
     return `<div class="section" data-key="${esc(sec.key)}">
-      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${Calc.isPotSection(sec) ? `<span class="tg">котёл</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
+      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${sec.mixed ? `<span class="tg">фонд</span>` : Calc.isPotSection(sec) ? `<span class="tg">котёл</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
       ${body}
       <button class="addhere" onclick="openTaskModal(null, skey(this))">➕ Задача</button>
     </div>`;
   }
 
-  function taskHtml(t, inc, closed) {
+  // Фонд: быстро переключить «внесено» ⇄ «потрачено» у задачи
+  function toggleDir(id) {
+    const f = findTask(id); if (!f) return;
+    if (f.task.dir === "in") delete f.task.dir; else f.task.dir = "in";
+    persist(); render();
+  }
+
+  function taskHtml(t, inc, closed, mixed) {
     const auto = isAuto(t), f = factOf(t), p = num(t.plan), n = linkedCount(t);
-    const tags = [
+    const dirTag = mixed ? `<span class="src-tag" style="cursor:pointer" onclick="event.stopPropagation();toggleDir(tid(this))">${t.dir === "in" ? "➕ внесено" : "➖ потрачено"} ⇄</span>` : "";
+    const tags = dirTag + [
       n ? `🔗 операций: ${n}` : auto ? `авто · ${srcLabel(t.src)}` : "",
       t.from ? `↪ из ${monthLabel(t.from)}` : "",
       t.carried ? "➡ перенесено" : "",
@@ -681,7 +696,7 @@
     const z = (State.getOps() || []).find(x => x && String(x.id) === String(t.potOp));
     return !!z && ((z.tip === "Доход" && z.koshel === w) || (z.tip === "Перевод" && z.kuda === w));
   }
-  function isPotFill(t, sec) { return Calc.isPotSection(sec) && Calc.isIncomeSection(sec) && !isAuto(t); }
+  function isPotFill(t, sec) { return Calc.isPotSection(sec) && Calc.isIncomeTask(t, sec) && (Calc.isIncomeSection(sec) || sec.mixed) && !isAuto(t); }
   function potMarkDone(id, amount, opId) {
     const f = findTask(id); if (!f) return;
     const t = f.task; t.done = true;
@@ -744,14 +759,21 @@
     const sec = key ? P.sections.find(s => s.key === key) : null;
     $("secModalTitle").textContent = sec ? "Блок" : "Новый блок";
     $("secName").value = sec ? sec.title : "";
-    $("secType").value = sec && sec.income ? "inc" : "out";
+    $("secType").value = sec && sec.mixed ? "mixed" : sec && sec.income ? "inc" : "out";
     $("secPot").checked = !!(sec && Calc.isPotSection(sec));
+    secTypeChanged();
     $("secRec").checked = !!(sec && sec.rec);
     $("secPull").style.display = sec && sec.rec && plans[addMonth(P.ym, -1)] ? "" : "none";
     $("secDel").style.display = sec && P.sections.length > 1 ? "" : "none";
     $("secErr").textContent = "";
     $("secModal").classList.add("on");
     if (!sec) setTimeout(() => $("secName").focus(), 100);
+  }
+  function secTypeChanged() {
+    const mixed = $("secType").value === "mixed";
+    if (mixed) $("secPot").checked = true;
+    $("secPot").disabled = mixed;
+    $("secMixedHint").style.display = mixed ? "" : "none";
   }
   function closeSectionModal() { $("secModal").classList.remove("on"); editingSecKey = null; }
   function saveSection() {
@@ -760,8 +782,10 @@
     let sec = editingSecKey ? P.sections.find(s => s.key === editingSecKey) : null;
     if (!sec) { sec = { key: "s_" + Date.now(), title, tasks: [] }; P.sections.push(sec); }
     sec.title = title;
-    sec.income = $("secType").value === "inc";   // false задан явно: блок «Зарплата сотрудникам» не превратится в доходы по названию
-    sec.pot = $("secPot").checked;
+    const typ = $("secType").value;
+    if (typ === "mixed") sec.mixed = true; else delete sec.mixed;
+    sec.income = typ === "inc";   // false задан явно: блок «Зарплата сотрудникам» не превратится в доходы по названию
+    sec.pot = typ === "mixed" ? true : $("secPot").checked;
     if ($("secRec").checked) sec.rec = true; else delete sec.rec;
     persist(); closeSectionModal(); render();
   }
@@ -792,7 +816,7 @@
 
   // ---- Задача ----
   // Подпись блока в списке: доход / из котла
-  const secTag = s => Calc.isIncomeSection(s) ? (Calc.isPotSection(s) ? " · взносы в котёл" : " · доход") : s.pot ? " · из общего котла" : "";
+  const secTag = s => s.mixed ? " · фонд" : Calc.isIncomeSection(s) ? (Calc.isPotSection(s) ? " · взносы в котёл" : " · доход") : s.pot ? " · из общего котла" : "";
   function fillSections(selId, selected) {
     $(selId).innerHTML = P.sections.map(s => `<option value="${esc(s.key)}"${s.key === selected ? " selected" : ""}>${esc(s.title)}${selId === "tSection" ? esc(secTag(s)) : ""}</option>`).join("") +
       (selId === "tSection" && !P.sections.some(s => s.pot && !Calc.isIncomeSection(s)) ? `<option value="__pot">➕ Новый блок «Оплата из общего котла»</option>` : "");
@@ -802,9 +826,10 @@
   const isMineOutSec = s => !!s && !s.pot && !Calc.isIncomeSection(s);
   function syncFrom() {
     const v = $("tSection").value, s = P.sections.find(x => x.key === v), inc = !!s && Calc.isIncomeSection(s);
-    $("tFrom").disabled = inc;
+    $("tDirWrap").style.display = s && s.mixed ? "block" : "none";
+    $("tFrom").disabled = inc || !!(s && s.mixed);
     $("tFrom").value = v === "__pot" || isPotOutSec(s) ? "pot" : "mine";
-    $("tFromHint").textContent = inc ? "Это блок доходов — выбор не нужен." : $("tFrom").value === "pot" ? "Платёж идёт из общего котла: уменьшает остаток котла, а не ваши деньги." : "";
+    $("tFromHint").textContent = s && s.mixed ? "Это фонд — внесено или потрачено выбирается ниже." : inc ? "Это блок доходов — выбор не нужен." : $("tFrom").value === "pot" ? "Платёж идёт из общего котла: уменьшает остаток котла, а не ваши деньги." : "";
   }
   function fromChanged() {
     const want = $("tFrom").value, cur = P.sections.find(x => x.key === $("tSection").value);
@@ -846,6 +871,7 @@
     srcChanged();
     updateLinkUi();
     fillSections("tSection", f ? f.sec.key : (secKey || P.sections[0].key));
+    $("tDir").value = f && f.task.dir === "in" ? "in" : "out";
     syncFrom();
     $("tErr").textContent = "";
     $("taskModal").classList.add("on");
@@ -875,7 +901,7 @@
       .sort((a, b) => b.raw.localeCompare(a.raw)).slice(0, 400);
     linkSel = new Set(linkCands.filter(o => o.pt === key).map(o => String(o.oid)));
     $("linkQ").value = "";
-    const inc = !!(f && isIncSec(f.sec));
+    const inc = !!(f && (isIncSec(f.sec) || (f.sec.mixed && f.task.dir === "in")));
     $("linkType").value = inc ? "inc" : "out";
     $("linkSalBtn").style.display = inc ? "block" : "none";
     renderLinkList();
@@ -950,6 +976,7 @@
     let sec = P.sections.find(s => s.key === $("tSection").value);
     if (!sec && $("tSection").value === "__pot") { sec = { key: "s_pot_" + Date.now(), title: "🏠 Оплата из общего котла", income: false, pot: true, tasks: [] }; P.sections.push(sec); }
 
+    const dir = sec && sec.mixed ? $("tDir").value : "";   // направление только у задач фонда
     if (f) {
       if (!lock && data.src === "manual" && data.fact !== num(f.task.fact)) delete f.task.factAuto;
       if (f.sec !== sec) { f.sec.tasks.splice(f.idx, 1); sec.tasks.push({ ...f.task, ...data }); }
@@ -959,12 +986,14 @@
         if (off) saved.task.offPot = true; else delete saved.task.offPot;
         if (bm && bm !== P.ym) saved.task.bm = bm; else delete saved.task.bm;
         if (bud === "on" || bud === "off") saved.task.bud = bud; else delete saved.task.bud;
+        if (dir === "in") saved.task.dir = "in"; else delete saved.task.dir;
       }
     } else {
       const nt = { id: newId(), done: false, ...data };
       if (off) nt.offPot = true;
       if (bm && bm !== P.ym) nt.bm = bm;
       if (bud === "on" || bud === "off") nt.bud = bud;
+      if (dir === "in") nt.dir = "in";
       sec.tasks.push(nt);
     }
     persist(); closeTaskModal(); render();
