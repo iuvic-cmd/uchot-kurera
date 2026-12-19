@@ -62,6 +62,11 @@
     .section h2 { font-size: 16px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; cursor: pointer; }
     .section h2 > span:first-child { color: var(--accent); overflow-wrap: anywhere; min-width: 0; }
     .section h2 small { font-size: 13px; color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+    .section h2 .chev { display: inline-block; width: 1.1em; color: var(--text-dim); font-size: 12px; transition: transform .15s; }
+    .section:not(.collapsed) h2 .chev { transform: rotate(90deg); }
+    .section.collapsed h2 { margin-bottom: 0; }
+    .section.collapsed .sbody { display: none; }
+    .section h2 .sedit { border: 1px solid var(--border); background: transparent; color: var(--text-dim); border-radius: 8px; padding: 2px 8px; font-size: 13px; margin-left: 8px; cursor: pointer; }
     .section h2 .tg { font-size: 11px; font-weight: 600; color: var(--text-dim); border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
 
     .task { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
@@ -331,6 +336,7 @@
   let P = null;
   let editingTaskId = null;
   let showClosed = false;
+  const openSecs = new Set(AppStorage.get("plan_open", []) || []);   // какие блоки раскрыты (по умолчанию все свёрнуты)
 
   function persist() { plans[viewYm] = P; AppStorage.set("plans", plans); }
   function saveAll() { AppStorage.set("plans", plans); }
@@ -357,6 +363,13 @@
     updateTotals();
   }
   function toggleClosed() { showClosed = !showClosed; render(); }
+  function toggleSec(key, h2) {
+    const box = h2.closest(".section");
+    const open = box.classList.contains("collapsed");
+    box.classList.toggle("collapsed", !open);
+    if (open) openSecs.add(key); else openSecs.delete(key);
+    AppStorage.set("plan_open", Array.from(openSecs));
+  }
 
   const tid = el => el.closest("[data-id]").dataset.id;
   const skey = el => el.closest("[data-key]").dataset.key;
@@ -378,10 +391,12 @@
     }
     const body = shown.map(r => taskHtml(r.t, r.closed, fund)).join("") ||
       `<div class="empty">${sec.tasks.length ? "Всё закрыто ✅" : "Задач пока нет"}</div>`;
-    return `<div class="section" data-key="${esc(sec.key)}">
-      <h2 onclick="openSectionModal(skey(this))"><span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${fund ? `<span class="tg">кошелёк</span>` : ""}${pf ? `<span class="tg">из фонда</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}</small></h2>
+    return `<div class="section${openSecs.has(sec.key) ? "" : " collapsed"}" data-key="${esc(sec.key)}">
+      <h2 onclick="toggleSec(skey(this), this)"><span><span class="chev">▶</span>${esc(sec.title)}${inc ? `<span class="tg">доходы</span>` : ""}${fund ? `<span class="tg">кошелёк</span>` : ""}${pf ? `<span class="tg">из фонда</span>` : ""}${sec.rec ? `<span class="tg">🔁</span>` : ""}</span><small>${right}<button class="sedit" onclick="event.stopPropagation();openSectionModal(skey(this))" aria-label="Настройки блока">✎</button></small></h2>
+      <div class="sbody">
       ${body}
       <button class="addhere" onclick="openTaskModal(null, skey(this))">➕ Задача</button>
+      </div>
     </div>`;
   }
 
