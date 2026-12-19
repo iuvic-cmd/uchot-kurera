@@ -370,7 +370,9 @@
         if (sec.income === false) return false;
         return INC_TITLE_RE.test(String(sec.title || ""));
     }
+    // Блок «Фонд» (sec.mixed): направление выбирается у каждой задачи (dir: "in" — внесено, иначе — потрачено)
     function isIncomeTask(t, sec) {
+        if (sec && sec.mixed) return !!t && t.dir === "in";
         const src = String((t && t.src) || "");
         return isIncomeSection(sec) || src === "salary" || src.startsWith("inc:");
     }
@@ -588,7 +590,7 @@
     // Часть регулярного платежа, которую платит общий котёл: расходная задача котла в Плане этого месяца с тем же названием
     // (первое слово названия платежа ≥4 букв). В бюджет идёт только ваша доля: платёж 580 − «Интернет» из котла 220 = 360.
     const potTasks = [];
-    { const pl = (AppStorage.get("plans", {}) || {})[m]; ((pl && pl.sections) || []).forEach(sec => { if (isPotSection(sec) && !isIncomeSection(sec)) (sec.tasks || []).forEach(t => { if (t && !t.offPot) potTasks.push(t); }); }); }
+    { const pl = (AppStorage.get("plans", {}) || {})[m]; ((pl && pl.sections) || []).forEach(sec => { if (isPotSection(sec) && !isIncomeSection(sec)) (sec.tasks || []).forEach(t => { if (t && !t.offPot && !isIncomeTask(t, sec)) potTasks.push(t); }); }); }
     const nrm = x => String(x || "").toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
     const potShare = r => {
       const w = nrm(String(r.nazvanie).trim().split(/\s+/)[0]);

@@ -193,6 +193,7 @@
     function recCopy(t, newId) {
         const nt = { id: newId(), rid: ridOf(t), title: t.title, note: t.note || "", plan: num(t.plan), fact: 0, done: false, src: t.src || "manual" };
         if (t.offPot) nt.offPot = true;
+        if (t.dir) nt.dir = t.dir;
         return nt;
     }
     // Добавляет в план P недостающие повторяющиеся задачи из prev; возвращает, сколько добавлено
@@ -204,6 +205,7 @@
                 ps = { key: qs.key, title: qs.title, tasks: [] };
                 if (qs.income !== undefined) ps.income = qs.income;
                 if (qs.pot !== undefined) ps.pot = qs.pot;
+                if (qs.mixed) ps.mixed = true;
                 P.sections.push(ps);
             }
             ps.rec = true;
@@ -223,6 +225,7 @@
         const rest = p > 0 && f > 0 && f < p ? p - f : p;
         const nt = { id: newId(), title: t.title, note: t.note || "", plan: Math.round(rest), fact: 0, done: false, src: t.src || "manual", from: prev.ym };
         if (t.offPot) nt.offPot = true;
+        if (t.dir) nt.dir = t.dir;
         return nt;
     }
     function carryOver(prev, ym, withTasks, OPS, newId) {
@@ -237,6 +240,7 @@
                 if (sec.rec) ns.rec = true;
                 if (sec.income !== undefined) ns.income = sec.income;
                 if (sec.pot !== undefined) ns.pot = sec.pot;
+                if (sec.mixed) ns.mixed = true;
                 return ns;
             })
         };
