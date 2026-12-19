@@ -152,9 +152,9 @@ test("в план месяца не входят блоки доходов", () 
     const e = load("2026-12-01");
     e.win.AppStorage.set("plans", { "2026-12": { sections: [
         { key: "a", income: true, tasks: [{ id: "i1", title: "ЗП", plan: 1000, fact: 0, src: "manual" }] },
-        { key: "b", tasks: [{ id: "t1", title: "Газ", plan: 300, fact: 100, src: "manual" }] }] } });
+        { key: "b", tasks: [{ id: "t1", title: "Газ", plan: 300, done: false }, { id: "t2", title: "Свет", plan: 200, done: true }] }] } });
     const P = e.run("Calc.planSummary('2026-12')");
-    assert.deepStrictEqual([P.plan, P.fact, P.left, P.count], [300, 100, 200, 1]);
+    assert.deepStrictEqual([P.plan, P.fact, P.left, P.count], [500, 200, 300, 2]);
 });
 test("тариф по датам", () => {
     const e = load();
@@ -255,7 +255,7 @@ test("v4: мёртвые ключи удаляются, бюджет после 
     ["traty", "dohody", "debts", "goals", "byudzhety", "budget_cfg"].forEach(k => assert.ok(!AS.has(k), k));
     assert.strictEqual(AS.get("budgets_m")["2027-01"].limits["Кафе"], 300);
     assert.ok(AS.has("backup_budget_pre_v3"));
-    assert.strictEqual(AS.get("schema"), 6);
+    assert.strictEqual(AS.get("schema"), 7);
 });
 
 // ---------- Бюджет: задачи из Плана в платежах ----------
@@ -283,17 +283,17 @@ test("по умолчанию выключено: платежи как рань
 });
 test("включено: прибавляется остаток незакрытых задач, без дублей с кредитами и лимитами", () => {
     const e = budgetEnv({ planTasks: true }), B = e.run("Calc.budget('2026-12')");
-    // Славик 3000−1000 (уже отдано) + Сырбу 4300 + Страховка 500 = 6800; доходы, выполненное, fin, credit и cat:Топлив (есть лимит) — не считаются
-    near(B.planSum, 6800); assert.strictEqual(B.planItems.length, 3); assert.strictEqual(B.planSkipped.length, 3);
+    // Славик 3000 + Сырбу 4300 + Страховка 500 = 7800 (частичной оплаты нет: галочка или ничего); доходы, выполненное, fin, credit и cat:Топлив (есть лимит) — не считаются
+    near(B.planSum, 7800); assert.strictEqual(B.planItems.length, 3); assert.strictEqual(B.planSkipped.length, 3);
     assert.strictEqual(B.planItems.map(x => x.title).sort().join(), "Славик,Страховка,Сырбу");
-    near(B.planItems.find(x => x.title === "Славик").left, 2000);
-    near(B.fixedPlan, 1500 + 6800); near(B.free, 20000 - 1500 - 6800 - 800);
+    near(B.planItems.find(x => x.title === "Славик").left, 3000);
+    near(B.fixedPlan, 1500 + 7800); near(B.free, 20000 - 1500 - 7800 - 800);
 });
 test("включено, но на «Бензин» лимита нет — задача считается (не внутри лимита)", () => {
     const e = budgetEnv({ planTasks: true });
     e.win.AppStorage.set("budgets_m", { "2026-12": { limits: {}, notes: {}, cfg: { salary: 20000, extra: 0, save: 0, salMode: "avg", extraMode: "none", planTasks: true } } });
     const B = e.run("Calc.budget('2026-12')");
-    near(B.planSum, 6800 + 600); assert.strictEqual(B.planSkipped.length, 2);
+    near(B.planSum, 7800 + 600); assert.strictEqual(B.planSkipped.length, 2);
 });
 test("нет плана на месяц или нет открытых задач — сумма 0, ошибок нет", () => {
     const e = budgetEnv({ planTasks: true }); e.win.AppStorage.set("plans", {});
@@ -321,12 +321,12 @@ test("ручное решение по задаче: «учитывать» во
     assert.ok(B.planSkipped.some(x => /внутри лимита «Топливо»/.test(x.why)));
     api.planTaskBudget("2026-12", "c1", "on");                    // «Бензин» под лимитом — учесть всё равно
     B = e.run("Calc.budget('2026-12')");
-    near(B.planSum, 6800 + 600); assert.ok(B.planItems.find(x => x.title === "Бензин").forced);
+    near(B.planSum, 7800 + 600); assert.ok(B.planItems.find(x => x.title === "Бензин").forced);
     api.planTaskBudget("2026-12", "o1", "off");                   // «Страховка» — не учитывать
     B = e.run("Calc.budget('2026-12')");
-    near(B.planSum, 6300 + 600); assert.ok(B.planSkipped.find(x => x.title === "Страховка").manual);
+    near(B.planSum, 7300 + 600); assert.ok(B.planSkipped.find(x => x.title === "Страховка").manual);
     api.planTaskBudget("2026-12", "o1", null);                    // вернуть автоматику
-    near(e.run("Calc.budget('2026-12').planSum"), 6800 + 600);
+    near(e.run("Calc.budget('2026-12').planSum"), 7800 + 600);
     assert.throws(() => api.planTaskBudget("2026-12", "нет", "on"), /не найдена/);
     assert.throws(() => api.planTaskBudget("2026-12", "o1", "x"), /Неизвестный/);
     assert.throws(() => api.planTaskBudget("2030-01", "o1", "on"), /Плана на этот месяц нет/);
@@ -335,13 +335,13 @@ test("«Можно в день»: при включённой настройке
     const mk = on => { const e = budgetEnv({ planTasks: on, salary: 12000 }); return e.run("Calc.budget('2026-12')"); };
     const off = mk(false), on = mk(true);
     near(off.perDay, off.varLeft / off.daysLeft); assert.strictEqual(off.dayCapped, false);          // старое поведение
-    // доход 12000 − платежи (1500 + 6800) − 0 − потрачено(0 по категориям) = 3700 < лимитов 800? нет: 3700 > 800 → без ограничения
+    // доход 12000 − платежи (1500 + 7800) = 2700 > лимитов 800 → без ограничения
     assert.strictEqual(on.dayCapped, false); near(on.perDay, on.varLeft / on.daysLeft);
-    // доход меньше платежей и лимитов: остаётся 12000−8300 = 3700; поднимаем лимиты до 5000 → ограничение
+    // остаётся 12000−9300 = 2700; поднимаем лимиты до 5000 → ограничение
     const e = budgetEnv({ planTasks: true, salary: 12000 });
     e.win.AppStorage.set("budgets_m", { "2026-12": { limits: { "Топливо": 5000 }, notes: {}, cfg: { salary: 12000, extra: 0, save: 0, salMode: "avg", extraMode: "none", planTasks: true } } });
     const c = e.run("Calc.budget('2026-12')");
-    assert.strictEqual(c.dayCapped, true); near(c.availLeft, 12000 - 1500 - 6800 - 600 * 0); near(c.perDay, c.availLeft / c.daysLeft); assert.ok(c.perDay < c.perDayBase);
+    assert.strictEqual(c.dayCapped, true); near(c.availLeft, 12000 - 1500 - 7800 - 600 * 0); near(c.perDay, c.availLeft / c.daysLeft); assert.ok(c.perDay < c.perDayBase);
     // платежи больше дохода: на день 0
     e.win.AppStorage.set("budgets_m", { "2026-12": { limits: { "Топливо": 800 }, notes: {}, cfg: { salary: 3000, extra: 0, save: 0, salMode: "avg", extraMode: "none", planTasks: true } } });
     near(e.run("Calc.budget('2026-12').perDay"), 0);
@@ -482,85 +482,75 @@ test("recalcLast: последняя запись истории детали и
 
 // ---------- План ----------
 console.log("План (Plan)");
+const PT = (id, title, plan, o) => Object.assign({ id, title, plan, done: false }, o || {});
 function planEnv() {
-    const e = load("2026-12-03"), St = e.win.State;
-    const plan = { month: "Декабрь 2026", ym: "2026-12", goal: "", checkpoint: "", sections: [
-        { key: "inc", title: "Доходы", income: true, pot: true, tasks: [{ id: "i1", title: "Зарплата", plan: 5000, fact: 4000 }] },
-        { key: "pot", title: "Котёл", pot: true, tasks: [{ id: "p1", title: "Газ", plan: 1000, fact: 300 }, { id: "p2", title: "Свет", plan: 500, fact: 0, done: true }] },
-        { key: "my", title: "Мои", tasks: [{ id: "m1", title: "Кафе", plan: 400, fact: 100, offPot: true }, { id: "m2", title: "Ломбард", plan: 800, fact: 0, src: "lombard" }] }] };
+    const e = load("2026-12-03");
+    const plan = { v: 2, month: "Декабрь 2026", ym: "2026-12", goal: "", checkpoint: "", sections: [
+        { key: "inc", title: "Доходы", income: true, tasks: [PT("i1", "Зарплата", 5000, { done: true }), PT("i2", "Премия", 1000)] },
+        { key: "kot", title: "Котёл", fund: true, income: false, tasks: [PT("k1", "Взнос жены", 3000, { done: true, kind: "in", who: "other" }), PT("k2", "Трата", 200, { done: true, kind: "out" }), PT("k3", "Мой взнос", 500, { done: true, kind: "in" })] },
+        { key: "pay", title: "ЖКХ", income: false, payFrom: "kot", tasks: [PT("p1", "Газ", 1000, { done: true }), PT("p2", "Свет", 500)] },
+        { key: "my", title: "Мои", income: false, tasks: [PT("m1", "Кафе", 400, { done: true }), PT("m2", "Ломбард", 800)] }] };
     e.win.AppStorage.set("plans", { "2026-12": plan });
-    St.setOps([{ id: 1, data: "2026-12-02 10:00", tip: "Ломбард", napr: "платёж", kat: "", summa: 300, koshel: "Наличные" }]);
     return { e, plan };
 }
-test("итоги: расходы без доходов, остаток, котёл и «мои», совпадает с Calc.planSummary", () => {
-    const { e, plan } = planEnv();
-    const T = e.run("Plan.totals(State_plan(), Calc.planOps())".replace("State_plan()", "AppStorage.get('plans')['2026-12']"));
-    near(T.plan, 2700); near(T.fact, 300 + 500 + 100 + 300);   // «Свет» закрыт галочкой без факта = оплачен по плану (500) near(T.diff, T.fact - 2700);
-    near(T.incPlan, 5000); near(T.incFact, 4000); near(T.offPlan, 400); near(T.balance, 5000 - (2700 - 400));
-    near(T.pot.in, 4000); near(T.pot.out, 800); near(T.pot.outPlan, 1500); near(T.mine.in, 0); near(T.mine.out, 300); near(T.mine.outPlan, 800);   // «Кафе» с кредитки (offPot) в «моих» не считается assert.ok(T.hasInc && T.hasPotSection);
-    near(T.sections.my.plan, 1200);
+test("итоги: расходы без доходов и фондов, остатки «мои» и фондов, совпадает с Calc.planSummary", () => {
+    const { e } = planEnv();
+    const T = e.run("Plan.totals(AppStorage.get('plans')['2026-12'])");
+    near(T.plan, 2700); near(T.fact, 1400); near(T.left, 1300);          // галочка = оплачено на сумму плана
+    near(T.incPlan, 6000); near(T.incFact, 5000); near(T.balance, 6000 - 2700);
+    assert.strictEqual(T.funds.length, 1); near(T.funds[0].inn, 3500); near(T.funds[0].out, 200 + 1000); near(T.funds[0].bal, 2300);   // газ оплачен из фонда
+    near(T.mine.in, 5000); near(T.mine.out, 400); near(T.mine.saved, 500);                                   // чужой взнос и газ из фонда карман не трогают
+    assert.ok(T.hasInc && T.hasFund);
     const S = e.run("Calc.planSummary('2026-12')");
     near(S.plan, T.plan); near(S.fact, T.fact); near(S.left, T.left); assert.strictEqual(S.count, 4);
 });
+test("фонд удалён: блок «из фонда» платится из кармана", () => {
+    const { e, plan } = planEnv();
+    plan.sections = plan.sections.filter(s => s.key !== "kot");
+    const T = e.win.Plan.totals(plan);
+    near(T.mine.out, 1400); assert.strictEqual(T.funds.length, 0); assert.strictEqual(T.hasFund, false);
+});
 test("итоги Plan и Calc.planSummary не расходятся на случайных планах", () => {
-    const e = load("2026-12-03"), St = e.win.State, R = rng(99);
+    const e = load("2026-12-03"), R = rng(99);
     for (let i = 0; i < 60; i++) {
-        const tasks = k => Array.from({ length: Math.floor(R() * 5) }, (_, j) => ({ id: "t" + k + j, title: "x", plan: Math.round(R() * 2000), fact: Math.round(R() * 2000), done: R() < .3, src: R() < .3 ? "lombard" : "manual", offPot: R() < .2 }));
-        const plan = { ym: "2026-12", sections: [0, 1, 2].map(k => Object.assign({ key: "s" + k, title: "S", tasks: tasks(k) }, R() < .4 ? { income: true } : {})) };
+        const tasks = k => Array.from({ length: Math.floor(R() * 5) }, (_, j) => PT("t" + k + j, "x", Math.round(R() * 2000), { done: R() < .4, kind: R() < .5 ? "in" : "out" }));
+        const kinds = [0, 1, 2, 3].map(() => R());
+        const plan = { v: 2, ym: "2026-12", sections: kinds.map((r, k) => Object.assign({ key: "s" + k, title: "S", income: r < .25, tasks: tasks(k) }, r > .75 ? { fund: true, income: false } : {}, r > .45 && r <= .75 ? { payFrom: "s0" } : {})) };
         e.win.AppStorage.set("plans", { "2026-12": plan });
-        St.setOps(Array.from({ length: 5 }, (_, j) => ({ id: j + 1, data: "2026-12-0" + (1 + j) + " 10:00", tip: "Ломбард", napr: "платёж", summa: 50 + j, koshel: "Наличные" })));
-        const T = e.run("Plan.totals(AppStorage.get('plans')['2026-12'], Calc.planOps())"), S = e.run("Calc.planSummary('2026-12')");
+        const T = e.run("Plan.totals(AppStorage.get('plans')['2026-12'])"), S = e.run("Calc.planSummary('2026-12')");
         near(T.plan, S.plan, "plan#" + i); near(T.fact, S.fact, "fact#" + i); near(T.left, S.left, "left#" + i);
     }
 });
-test("разбор чек-листа: блоки, пункты, суммы, отметки, заметки", () => {
-    const Pl = load().win.Plan;
-    const r = Pl.parseChecklist("Шаг 1: Дом\n- Газ — 1 080 (по счётчику)\n[x] Свет ~ 300 лей\n2) Интернет: 150\nпросто текст\nШаг 2\n- Кредит — 2000");
-    assert.strictEqual(r.sections.length, 2); assert.strictEqual(r.loose.length, 0);
-    const t = r.sections[0].tasks;
-    assert.strictEqual(JSON.stringify(t.map(x => [x.title, x.plan, x.done, x.note])), JSON.stringify([["Газ", 1080, false, "по счётчику"], ["Свет", 300, true, ""], ["Интернет", 150, false, ""]]));
-    assert.strictEqual(r.sections[1].tasks[0].plan, 2000);
-    const l = Pl.parseChecklist("Молоко 25\n- Хлеб");
-    assert.strictEqual(l.sections.length, 0); assert.strictEqual(l.loose.length, 2); assert.strictEqual(l.loose[1].plan, 0);
+test("% от дохода: по плану и по полученному; прочие задачи не трогаются", () => {
+    const { plan } = planEnv(), Pl = load().win.Plan;
+    plan.sections.find(s => s.key === "my").tasks.push(PT("pc1", "Откладываю", 0, { pct: 20 }), PT("pc2", "Подушка", 0, { pct: 10, pctBase: "fact" }));
+    assert.strictEqual(Pl.pctBase(plan, "plan"), 6000); assert.strictEqual(Pl.pctBase(plan, "fact"), 5000);
+    assert.strictEqual(Pl.applyPct(plan), true);
+    const my = plan.sections.find(s => s.key === "my").tasks;
+    assert.strictEqual(my.find(t => t.id === "pc1").plan, 1200); assert.strictEqual(my.find(t => t.id === "pc2").plan, 500); assert.strictEqual(my.find(t => t.id === "m2").plan, 800);
+    assert.strictEqual(Pl.applyPct(plan), false);
 });
-test("источник по названию: ломбард, кредит, бензин, долги, расходники, категории", () => {
-    const Pl = load().win.Plan, ctx = { debts: [{ kto: "Иван" }], categories: ["Коммуналка", "Прочее"], ops: [{ tip: "Трата", kat: "Подарки близким" }] };
-    const g = t => Pl.smartSrc(t, ctx);
-    assert.strictEqual(g("Платёж по ломбарду"), "lombard"); assert.strictEqual(g("Ломбард"), "lombard");
-    assert.strictEqual(g("Кредитка Maib"), "card"); assert.strictEqual(g("Кредит Viktoria"), "credit"); assert.strictEqual(g("Бензин"), "cat:Топлив");
-    assert.strictEqual(g("Отдать Ивану"), "debt:Иван"); assert.strictEqual(g("Колодки"), "cat:колодк"); assert.strictEqual(g("Скутер масло"), "cat:масл");
-    assert.strictEqual(g("Коммуналка за месяц"), "cat:коммуналка");        // слово из названия категории траты
-    assert.strictEqual(g("Подарки близким"), "cat:подарки");                        // категория есть только в журнале
-    assert.strictEqual(g("Что-то своё"), "manual");
-    assert.strictEqual(g("Прочее"), "manual");
+test("новый месяц: перенос невыполненного, пустой месяц, чистый лист, повторяющиеся блоки", () => {
+    const { e, plan } = planEnv(); let k = 0; const nid = () => "n" + k++, Pl = e.win.Plan, plans = { "2026-12": plan };
+    plan.sections.push({ key: "rec", title: "Аренда", income: false, rec: true, tasks: [PT("r1", "Квартира", 3000, { done: true })] });
+    const by = P => Object.fromEntries(P.sections.map(s => [s.key, s]));
+    const c = Pl.buildMonth(plans, "2027-01", true, nid), b = by(c);
+    assert.strictEqual(c.ym, "2027-01"); assert.strictEqual(c.month, "Январь 2027"); assert.strictEqual(c.v, 2);
+    assert.deepStrictEqual(b.inc.tasks.map(t => t.title), ["Премия"]);          // «Зарплата» выполнена — не переносится
+    assert.deepStrictEqual(b.pay.tasks.map(t => t.title), ["Свет"]); assert.strictEqual(b.pay.payFrom, "kot"); assert.strictEqual(b.pay.tasks[0].from, "2026-12");
+    assert.deepStrictEqual(b.my.tasks.map(t => t.title), ["Ломбард"]);
+    assert.deepStrictEqual(b.kot.tasks, []); assert.strictEqual(b.kot.fund, true);   // фонд остаётся всегда, выполненное не переносится
+    assert.deepStrictEqual(b.rec.tasks.map(t => [t.title, t.done]), [["Квартира", false]]);   // повторяется целиком, не оплачено
+    assert.strictEqual(plan.sections[0].tasks[0].done, true);                       // прошлый месяц не меняется
+    const empty = Pl.buildMonth(plans, "2027-01", false, nid);
+    assert.strictEqual(empty.sections.length, plan.sections.length); assert.deepStrictEqual(by(empty).rec.tasks.map(t => t.title), ["Квартира"]);
+    assert.ok(Object.values(by(empty)).filter(s => s.key !== "rec").every(s => s.tasks.length === 0));
+    const clean = Pl.buildMonth(plans, "2027-01", "clean", nid);
+    assert.strictEqual(clean.sections.length, 0); assert.strictEqual(clean.goal, ""); assert.strictEqual(Pl.buildMonth({}, "2027-01", true, nid).sections.length, 0);
 });
-test("перенос на новый месяц: невыполненное с остатком, выполненное и автозадачи — нет", () => {
-    const { e, plan } = planEnv();
-    let k = 0; const nid = () => "n" + (k++), OPS = e.run("Calc.planOps()");
-    const next = e.win.Plan.carryOver(plan, "2027-01", true, OPS, nid);
-    assert.strictEqual(next.ym, "2027-01"); assert.strictEqual(next.month, "Январь 2027");
-    const by = Object.fromEntries(next.sections.map(s => [s.key, s]));
-    assert.strictEqual(by.inc.income, true); assert.strictEqual(by.pot.tasks.length, 1);        // «Свет» выполнен — не переносится
-    const gas = by.pot.tasks[0]; assert.strictEqual(gas.title, "Газ"); assert.strictEqual(gas.plan, 700); assert.strictEqual(gas.from, "2026-12");   // 1000 − факт 300
-    assert.strictEqual(by.my.tasks.find(t => t.title === "Кафе").offPot, true);
-    assert.strictEqual(plan.sections[1].tasks[0].carried, true);                                 // в прошлом месяце остаётся пометка
-    assert.strictEqual(e.win.Plan.carryOver(plan, "2027-01", false, OPS, nid).sections.every(s => s.tasks.length === 0), true);
-});
-test("чистый лист: ни блоков с задачами, ни цели, ни повторов", () => {
-    const P = load().win.Plan.cleanMonth("2027-01");
-    assert.strictEqual(P.ym, "2027-01"); assert.strictEqual(P.month, "Январь 2027");
-    assert.strictEqual(P.goal, ""); assert.strictEqual(P.checkpoint, ""); assert.strictEqual(!!P.carry, false);
-    assert.strictEqual(P.sections.length, 1); assert.strictEqual(P.sections[0].tasks.length, 0);
-    assert.strictEqual(P.recSynced, true);
-});
-test("кошелёк-котёл: приход и уход за месяц", () => {
-    const Pl = load().win.Plan;
-    const ops = [{ data: "2026-12-01 1", tip: "Доход", koshel: "Котёл", summa: 1000 }, { data: "2026-12-02 1", tip: "Трата", koshel: "Котёл", summa: 250 },
-        { data: "2026-12-03 1", tip: "Перевод", koshel: "Карта", kuda: "Котёл", summa: 100 }, { data: "2026-11-30 1", tip: "Трата", koshel: "Котёл", summa: 999 }];
-    const r = Pl.potWalletInfo("2026-12", { potWallet: "Котёл" }, { "Котёл": 850, "Карта": 5 }, ops);
-    near(r.inn, 1100); near(r.out, 250); near(r.bal, 850);
-    assert.strictEqual(Pl.potWalletInfo("2026-12", {}, { "Котёл": 1 }, ops), null);
-    assert.strictEqual(Pl.potWalletInfo("2026-12", { potWallet: "Нет" }, { "Котёл": 1 }, ops), null);
+test("stats: задачи, сделано, расходы план/оплачено (доходы и фонды не входят)", () => {
+    const { e, plan } = planEnv(), s = e.win.Plan.stats(plan);
+    assert.deepStrictEqual([s.n, s.d, s.p, s.f], [9, 6, 2700, 1400]);
 });
 
 // ---------- График смен ----------
@@ -661,11 +651,11 @@ test("«Месяц бюджета»: задача плана декабря с b
     assert.strictEqual(J.planItems.map(x => x.title).join(), "Газ"); near(J.planSum, 700); assert.strictEqual(J.planItems[0].pm, "2026-12");
     near(J.fixedPlan, 700);
 });
-test("«Месяц бюджета»: частичная оплата в декабре уменьшает остаток января; оплачено полностью — не добавляется", () => {
+test("«Месяц бюджета»: незакрытая задача идёт в январь целиком; закрыта галочкой — не добавляется", () => {
     const e = bmEnv(), api = e.win.FinanceAPI;
     api.planTaskBudget("2026-12", "g", "on");                                   // ручной режим по-прежнему работает с месяцем плана
-    const P = e.win.AppStorage.get("plans"); P["2026-12"].sections[0].tasks[0].fact = 200; e.win.AppStorage.set("plans", P);
-    near(e.run("Calc.budget('2027-01').planSum"), 500);
+    const P = e.win.AppStorage.get("plans");
+    near(e.run("Calc.budget('2027-01').planSum"), 700);
     P["2026-12"].sections[0].tasks[0].done = true; e.win.AppStorage.set("plans", P);
     near(e.run("Calc.budget('2027-01').planSum"), 0);
 });
@@ -762,17 +752,15 @@ function incPlanEnv() {
     e.win.State.setOps([]);
     return e;
 }
-test("блок без флага income, но с названием «Доходы», и задачи-доходы в расходном блоке не попадают в расходы", () => {
-    const e = incPlanEnv(), T = e.run("Plan.totals(AppStorage.get('plans')['2026-12'], Calc.planOps())"), S = e.run("Calc.planSummary('2026-12')");
+test("после миграции: блок «Доходы» без флага и задачи-доходы из расходного блока считаются доходами; Plan и planSummary сходятся", () => {
+    const e = incPlanEnv(); e.run("Schema.run()");
+    const P = e.win.AppStorage.get("plans")["2026-12"], T = e.run("Plan.totals(AppStorage.get('plans')['2026-12'])"), S = e.run("Calc.planSummary('2026-12')");
+    assert.strictEqual(P.v, 2);
     near(T.plan, 700 + 300 + 500);                       // газ + свет + помощник (income:false задан явно)
-    near(T.incPlan, 12000 + 3000 + 900 + 400);
-    near(S.plan, T.plan); near(S.left, T.left);          // «Сегодня»/«Бюджет» и страница Плана считают одинаково
+    near(T.incPlan, 12000 + 3000 + 900 + 400);           // «Премия» и «Подработка» переехали в блок доходов
+    near(T.incFact, 3000);                               // «Аванс» с фактом = плану → стал галочкой
+    near(S.plan, T.plan); near(S.left, T.left);
     assert.strictEqual(S.open.map(x => x.title).join(), "Газ,Свет,Помощник");
-});
-test("месяц-источник: перенос блока сохраняет явный income:false", () => {
-    const e = incPlanEnv();
-    const n = e.run("(function(){const P=AppStorage.get('plans')['2026-12'];return Plan.carryOver(P,'2027-01',false).sections.map(s=>[s.title,s.income])})()");
-    assert.strictEqual(JSON.stringify(n.find(x => x[0] === "Зарплата сотрудникам")), JSON.stringify(["Зарплата сотрудникам", false]));
 });
 
 // ---------- Подкатегории (2 уровня) ----------
@@ -832,15 +820,6 @@ test("v6: мусор в sub и «висячие» pod чистятся, обыч
     assert.strictEqual(AS.get("ops").map(z => z.pod || "-").join(), "Кафе,-,-");
 });
 
-test("блок «Общий котёл (10 000)» — это приход (взносы в котёл), а «из общего котла» — расход", () => {
-    const e = load("2026-12-05");
-    const sec = (title, plan) => ({ key: title, title, tasks: [{ id: "t" + plan, title: "x", plan, fact: 0, src: "manual" }] });
-    const P = { ym: "2026-12", sections: [sec("💵 Общий котёл (10 000)", 10000), sec("🏠 Шаг 0. Оплата ЖКХ (из общего котла)", 7000)] };
-    const t = e.win.Plan.totals(P, []);
-    assert.strictEqual(t.incPlan, 10000);
-    assert.strictEqual(t.plan, 7000);
-});
-
 test("покупка по кредитке: подкатегория, учёт в расходах месяца, правка категории без изменения долга", () => {
     const e = load("2026-12-05"), AS = e.win.AppStorage;
     AS.set("categories", { expense: ["Еда", "Дом"], income: [], sub: { expense: { "Еда": ["Продукты"] } } });
@@ -882,29 +861,28 @@ test("отчёт по категориям: подкатегории и оста
     assert.strictEqual(o.total, 52);
 });
 
-test("взносы в «Общий котёл (10 000)» считаются приходом котла, а не моим доходом (даже при pot:false)", () => {
-    const e = load("2026-12-05");
-    const T = (id, plan, fact) => ({ id, title: "x" + id, plan, fact, done: fact >= plan, src: "manual" });
-    const P = { ym: "2026-12", sections: [
-        { key: "a", title: "💵 Общий котёл (10 000)", pot: false, tasks: [T("1", 10000, 10000)] },
-        { key: "b", title: "Оплата ЖКХ (из общего котла)", pot: true, income: false, tasks: [T("2", 8000, 700)] },
-        { key: "c", title: "💼 Личный доход (не в общий котёл)", income: true, pot: false, tasks: [T("3", 16000, 16000)] }] };
-    const t = e.win.Plan.totals(P, []);
-    assert.strictEqual(t.pot.in, 10000);
-    assert.strictEqual(t.pot.out, 700);
-    assert.strictEqual(t.mine.in, 16000);
-});
-
-test("закрытая галочкой задача без операции считается оплаченной по плану (в т.ч. из котла)", () => {
-    const e = load("2026-12-05");
-    const P = { ym: "2026-12", sections: [
-        { key: "a", title: "Оплата (из общего котла)", pot: true, income: false, tasks: [
-            { id: "1", title: "Вода", plan: 600, fact: 600, done: true, src: "manual" },
-            { id: "2", title: "Интернет", plan: 220, fact: 0, done: true, src: "manual" },
-            { id: "3", title: "Газ", plan: 4000, fact: 0, done: false, src: "manual" }] }] };
-    const t = e.win.Plan.totals(P, []);
-    assert.strictEqual(t.pot.out, 820);
-    assert.strictEqual(t.fact, 820);
+test("миграция v7: общий котёл → фонд, расходы котла → «из фонда», ручной факт → галочка; повтор и резервная копия", () => {
+    const e = load("2026-12-05"), AS = e.win.AppStorage;
+    const T = (id, plan, fact, o) => Object.assign({ id, title: "x" + id, plan, fact, src: "manual" }, o || {});
+    AS.set("plan_cfg", { potWallet: "Котёл", cleanStart: true });
+    AS.set("plans", { "2026-12": { ym: "2026-12", carry: true, sections: [
+        { key: "a", title: "💵 Общий котёл (10 000)", tasks: [T("1", 10000, 10000)] },
+        { key: "b", title: "Оплата ЖКХ (из общего котла)", pot: true, income: false, tasks: [T("2", 8000, 700), T("3", 220, 220)] },
+        { key: "c", title: "💼 Личный доход", income: true, tasks: [T("4", 16000, 16000)] },
+        { key: "d", title: "Фонд", mixed: true, tasks: [T("5", 300, 0, { dir: "in" }), T("6", 100, 0)] }] } });
+    e.run("Schema.run()");
+    const P = AS.get("plans")["2026-12"], by = Object.fromEntries(P.sections.map(s => [s.key, s]));
+    assert.ok(AS.has("backup_plans_pre_v7")); assert.strictEqual(P.v, 2); assert.ok(!("carry" in P));
+    assert.ok(!("potWallet" in AS.get("plan_cfg"))); assert.strictEqual(AS.get("plan_cfg").cleanStart, true);
+    assert.strictEqual(by.a.fund, true); assert.strictEqual(by.a.tasks[0].kind, "in"); assert.strictEqual(by.a.tasks[0].who, "other"); assert.strictEqual(by.a.tasks[0].done, true);
+    assert.strictEqual(by.b.payFrom, "a"); assert.strictEqual(by.b.income, false); assert.deepStrictEqual(by.b.tasks.map(t => !!t.done), [false, true]);
+    assert.strictEqual(by.d.fund, true); assert.deepStrictEqual(by.d.tasks.map(t => t.kind), ["in", "out"]);
+    const snap = JSON.stringify(AS.get("plans")); e.run("Schema.run()");
+    assert.strictEqual(JSON.stringify(AS.get("plans")), snap);        // повторный запуск ничего не меняет
+    // котёл без фонда: фонд создаётся
+    AS.set("plans", { "2027-01": { ym: "2027-01", sections: [{ key: "z", title: "Оплата (из общего котла)", pot: true, tasks: [T("1", 100, 0)] }] } });
+    e.run("Schema.run()");
+    const Q = AS.get("plans")["2027-01"]; assert.ok(Q.sections.some(s => s.fund)); assert.strictEqual(Q.sections[0].payFrom, Q.sections.find(s => s.fund).key);
 });
 
 // ---------- Месячный и годовой отчёты ----------
