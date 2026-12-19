@@ -198,7 +198,18 @@
     <label>Название</label>
     <input id="tTitle" placeholder="Например: Газ">
     <label>Сумма по плану (лей)</label>
-    <input id="tPlan" inputmode="decimal" placeholder="0">
+    <input id="tPlan" inputmode="decimal" placeholder="0" oninput="pctClear()">
+    <div class="pctbox" id="tPctBox">
+      <label>…или % от дохода (необязательно)</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(10)">10%</button>
+        <button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(20)">20%</button>
+        <button type="button" class="bt" style="width:auto;margin:0;padding:10px 12px" onclick="pctChanged(30)">30%</button>
+        <input id="tPct" inputmode="decimal" placeholder="свой %" oninput="pctChanged()" style="flex:1;min-width:0">
+      </div>
+      <select id="tPctBase" onchange="pctChanged()"><option value="plan">от запланированных доходов</option><option value="fact">от полученных доходов</option></select>
+      <div class="hint" id="tPctHint"></div>
+    </div>
     <div id="tFactWrap">
       <label>Уже оплачено (лей)</label>
       <input id="tFact" inputmode="decimal" placeholder="0">
@@ -506,6 +517,7 @@
     P = plans[viewYm];
     autoRecurring();
     const cur = curYm();
+    if (viewYm >= cur && Plan.applyPct(P, OPS)) persist();   // задачи «% от дохода» пересчитываются; прошлые месяцы не трогаем
     $("mName").textContent = monthLabel(viewYm);
     $("mSub").textContent = viewYm === cur ? "текущий месяц" : viewYm < cur ? "📚 история" : "🔮 впереди";
     $("toCur").style.display = viewYm === cur ? "none" : "block";
@@ -570,6 +582,21 @@
     </div>`;
   }
 
+  // % от дохода: считаем сумму по выбранной базе и подставляем в «Сумму по плану»
+  function pctChanged(v, keep) {
+    if (v != null) $("tPct").value = v;
+    const p = num($("tPct").value), mode = $("tPctBase").value;
+    if (!(p > 0)) { $("tPctHint").textContent = ""; return; }
+    const base = Plan.pctBase(P, OPS, mode), amt = Math.round(base * p / 100);
+    if (base > 0) {
+      if (!keep) $("tPlan").value = amt;
+      $("tPctHint").textContent = `${p}% от ${fmt(base)} = ${fmt(amt)}. Сумма пересчитывается сама, если доходы изменятся; позже можно поменять процент.`;
+    } else {
+      $("tPctHint").textContent = "Доходов в этом месяце пока нет — сумма посчитается, когда они появятся.";
+    }
+  }
+  function pctClear() { $("tPct").value = ""; $("tPctHint").textContent = ""; }
+
   // Фонд: быстро переключить «внесено» ⇄ «потрачено» у задачи
   function toggleDir(id) {
     const f = findTask(id); if (!f) return;
@@ -581,6 +608,7 @@
     const auto = isAuto(t), f = factOf(t), p = num(t.plan), n = linkedCount(t);
     const dirTag = mixed ? `<span class="src-tag" style="cursor:pointer" onclick="event.stopPropagation();toggleDir(tid(this))">${t.dir === "in" ? "➕ внесено" : "➖ потрачено"} ⇄</span>` : "";
     const tags = dirTag + [
+      t.pct > 0 ? `📊 ${t.pct}% от дохода` : "",
       n ? `🔗 операций: ${n}` : auto ? `авто · ${srcLabel(t.src)}` : "",
       t.from ? `↪ из ${monthLabel(t.from)}` : "",
       t.carried ? "➡ перенесено" : "",
@@ -872,6 +900,10 @@
     updateLinkUi();
     fillSections("tSection", f ? f.sec.key : (secKey || P.sections[0].key));
     $("tDir").value = f && f.task.dir === "in" ? "in" : "out";
+    $("tPct").value = f && f.task.pct > 0 ? f.task.pct : "";
+    $("tPctBase").value = f && f.task.pctBase === "fact" ? "fact" : "plan";
+    $("tPctBox").style.display = f && (f.task.fin || f.task.sc) ? "none" : "";
+    pctChanged(null, true);
     syncFrom();
     $("tErr").textContent = "";
     $("taskModal").classList.add("on");
@@ -976,6 +1008,7 @@
     let sec = P.sections.find(s => s.key === $("tSection").value);
     if (!sec && $("tSection").value === "__pot") { sec = { key: "s_pot_" + Date.now(), title: "🏠 Оплата из общего котла", income: false, pot: true, tasks: [] }; P.sections.push(sec); }
 
+    const pct = Math.max(0, num($("tPct").value)), pctBase = $("tPctBase").value;
     const dir = sec && sec.mixed ? $("tDir").value : "";   // направление только у задач фонда
     if (f) {
       if (!lock && data.src === "manual" && data.fact !== num(f.task.fact)) delete f.task.factAuto;
@@ -987,6 +1020,7 @@
         if (bm && bm !== P.ym) saved.task.bm = bm; else delete saved.task.bm;
         if (bud === "on" || bud === "off") saved.task.bud = bud; else delete saved.task.bud;
         if (dir === "in") saved.task.dir = "in"; else delete saved.task.dir;
+        if (!lock) { if (pct > 0) { saved.task.pct = pct; if (pctBase === "fact") saved.task.pctBase = "fact"; else delete saved.task.pctBase; } else { delete saved.task.pct; delete saved.task.pctBase; } }
       }
     } else {
       const nt = { id: newId(), done: false, ...data };
@@ -994,6 +1028,7 @@
       if (bm && bm !== P.ym) nt.bm = bm;
       if (bud === "on" || bud === "off") nt.bud = bud;
       if (dir === "in") nt.dir = "in";
+      if (pct > 0) { nt.pct = pct; if (pctBase === "fact") nt.pctBase = "fact"; }
       sec.tasks.push(nt);
     }
     persist(); closeTaskModal(); render();
