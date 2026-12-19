@@ -194,6 +194,7 @@
         const nt = { id: newId(), rid: ridOf(t), title: t.title, note: t.note || "", plan: num(t.plan), fact: 0, done: false, src: t.src || "manual" };
         if (t.offPot) nt.offPot = true;
         if (t.dir) nt.dir = t.dir;
+        if (t.pct > 0) { nt.pct = t.pct; if (t.pctBase === "fact") nt.pctBase = "fact"; }
         return nt;
     }
     // Добавляет в план P недостающие повторяющиеся задачи из prev; возвращает, сколько добавлено
@@ -226,6 +227,7 @@
         const nt = { id: newId(), title: t.title, note: t.note || "", plan: Math.round(rest), fact: 0, done: false, src: t.src || "manual", from: prev.ym };
         if (t.offPot) nt.offPot = true;
         if (t.dir) nt.dir = t.dir;
+        if (t.pct > 0) { nt.pct = t.pct; if (t.pctBase === "fact") nt.pctBase = "fact"; }
         return nt;
     }
     function carryOver(prev, ym, withTasks, OPS, newId) {
@@ -253,6 +255,31 @@
         return P;
     }
 
-    global.Plan = { MONTHS, cleanMonth, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn, applyRecurring,
+    // ---- Процент от дохода (напр. «откладывать 20%»): сумма задачи = % × мои доходы месяца ----
+    // mode: "plan" — по запланированным доходам, "fact" — по полученным. Доходы котла (взносы) в базу не входят.
+    function pctBase(P, OPS, mode) {
+        const ym = P.ym;
+        return P.sections.reduce((a, s) => Calc.isPotSection(s) ? a : a + s.tasks.reduce((b, t) => {
+            if (!isIncTask(t, s)) return b;
+            const pl = num(t.plan), f = factOf(t, ym, OPS);
+            return b + (mode === "fact" ? (isDone(t, ym, OPS) && !f ? pl : f) : pl);
+        }, 0), 0);
+    }
+    const pctAmount = (P, OPS, pct, mode) => Math.round(pctBase(P, OPS, mode) * num(pct) / 100);
+    // Пересчитывает суммы задач с процентом. Закрытые задачи не трогает; если доходов пока нет — оставляет как есть.
+    function applyPct(P, OPS) {
+        let changed = false;
+        const base = { plan: pctBase(P, OPS, "plan"), fact: pctBase(P, OPS, "fact") };
+        P.sections.forEach(s => s.tasks.forEach(t => {
+            if (!(t.pct > 0) || isDone(t, P.ym, OPS)) return;
+            const b = base[t.pctBase === "fact" ? "fact" : "plan"];
+            if (b <= 0) return;
+            const v = Math.round(b * t.pct / 100);
+            if (num(t.plan) !== v) { t.plan = v; changed = true; }
+        }));
+        return changed;
+    }
+
+    global.Plan = { MONTHS, cleanMonth, pctBase, pctAmount, applyPct, num, isIncSec, ymFromLabel, addMonth, monthLabel, blankPlan, isIncTask, linkedCount, isAuto, factOf, isDone, totals, stats, carryPreview, carryIn, applyRecurring,
         potWalletInfo, detectSrc, smartSrc, parseLine, parseTaskText, parseChecklist, carryTask, carryOver };
 })(typeof window !== "undefined" ? window : globalThis);
