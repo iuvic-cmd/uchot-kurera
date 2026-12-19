@@ -361,7 +361,8 @@
     const closedN = P.sections.reduce((a, s) => a + s.tasks.filter(isDone).length, 0);
     $("closedBtn").style.display = closedN ? "" : "none";
     $("closedBtn").textContent = showClosed ? "Скрыть закрытые" : `Показать закрытые (${closedN})`;
-    $("sections").innerHTML = P.sections.filter(isFundSec).concat(P.sections.filter(x => !isFundSec(x))).map(sectionHtml).join("")   // кошельки (фонды) всегда сверху +
+    // кошельки (фонды) всегда сверху
+    $("sections").innerHTML = P.sections.filter(isFundSec).concat(P.sections.filter(x => !isFundSec(x))).map(sectionHtml).join("") +
       (P.sections.length ? "" : `<div class="empty" style="text-align:center;padding:24px 0">Блоков нет. Нажмите «📂 Добавить блок».</div>`);
     updateTotals();
     fixBar();
