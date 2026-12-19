@@ -141,6 +141,9 @@ body {
 }
 
 /* --- Без зума: двойной тап, авто-зум полей ввода iOS --- */
+html {
+  overscroll-behavior-y: none;   /* без резинового отскока страницы: на коротких страницах панель не прыгает вверх-вниз */
+}
 html, body {
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
