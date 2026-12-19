@@ -65,8 +65,10 @@
     // ---- Итоги плана ----
     // Расходы — только задачи расходных блоков (в т.ч. из фондов). Доходы и фонды в расходы не входят.
     // «Мои»: полученные доходы − то, что я заплатил из кармана − то, что я внёс в фонды сам.
+    // balance (прогноз «останется»): доходы по плану − платежи из кармана по плану − мои взносы в фонды по плану.
+    // Платежи из фонда сюда не входят — их покрывают взносы в этот фонд (иначе одни и те же деньги считались бы дважды).
     function totals(P) {
-        let plan = 0, fact = 0, left = 0, incPlan = 0, incFact = 0, hasInc = false, hasFund = false, saved = 0, pocketOut = 0;
+        let plan = 0, fact = 0, left = 0, incPlan = 0, incFact = 0, hasInc = false, hasFund = false, saved = 0, pocketOut = 0, savedPlan = 0, pocketPlan = 0;
         P.sections.forEach(sec => {
             const inc = isIncSec(sec), fund = isFundSec(sec), pf = secPayFrom(P, sec);
             if (inc) hasInc = true;
@@ -74,13 +76,13 @@
             sec.tasks.forEach(t => {
                 const p = num(t.plan), f = isDone(t) ? p : 0;
                 if (inc) { incPlan += p; incFact += f; return; }
-                if (fund) { if (taskKind(t) === "in" && t.who !== "other") saved += f; return; }
+                if (fund) { if (taskKind(t) === "in" && t.who !== "other") { saved += f; savedPlan += p; } return; }
                 plan += p; fact += f;
                 if (!isDone(t)) left += p;
-                if (!pf) pocketOut += f;
+                if (!pf) { pocketOut += f; pocketPlan += p; }
             });
         });
-        return { plan, fact, left, hasInc, hasFund, incPlan, incFact, balance: incPlan - plan - saved,
+        return { plan, fact, left, hasInc, hasFund, incPlan, incFact, balance: incPlan - pocketPlan - savedPlan,
             mine: { in: incFact, out: pocketOut, saved }, funds: fundList(P) };
     }
 
