@@ -546,6 +546,13 @@ test("перенос на новый месяц: невыполненное с �
     assert.strictEqual(plan.sections[1].tasks[0].carried, true);                                 // в прошлом месяце остаётся пометка
     assert.strictEqual(e.win.Plan.carryOver(plan, "2027-01", false, OPS, nid).sections.every(s => s.tasks.length === 0), true);
 });
+test("чистый лист: ни блоков с задачами, ни цели, ни повторов", () => {
+    const P = load().win.Plan.cleanMonth("2027-01");
+    assert.strictEqual(P.ym, "2027-01"); assert.strictEqual(P.month, "Январь 2027");
+    assert.strictEqual(P.goal, ""); assert.strictEqual(P.checkpoint, ""); assert.strictEqual(!!P.carry, false);
+    assert.strictEqual(P.sections.length, 1); assert.strictEqual(P.sections[0].tasks.length, 0);
+    assert.strictEqual(P.recSynced, true);
+});
 test("кошелёк-котёл: приход и уход за месяц", () => {
     const Pl = load().win.Plan;
     const ops = [{ data: "2026-12-01 1", tip: "Доход", koshel: "Котёл", summa: 1000 }, { data: "2026-12-02 1", tip: "Трата", koshel: "Котёл", summa: 250 },
