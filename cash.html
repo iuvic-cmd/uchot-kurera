@@ -604,8 +604,16 @@
   }
   function pickDay(ds) { $("m_date").value = ds; setTripMode("trip"); $("m_km").focus(); }
 
+  // Одновременно открыта только одна форма: открываем свою — остальные закрываем
+  function closeOtherForms(keepId) {
+    ["mileageFormContainer", "fuelFormContainer", "washFormContainer", "parkFormContainer"].forEach(id => {
+      if (id !== keepId) $(id).style.display = "none";
+    });
+  }
+
   function toggleMileageForm() {
     const c = $("mileageFormContainer");
+    if (c.style.display === "none") closeOtherForms("mileageFormContainer");
     const open = c.style.display === "none";
     c.style.display = open ? "block" : "none";
     if (open) {
@@ -856,6 +864,7 @@
   const gapDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
   function toggleWashForm() {
     const c = $("washFormContainer");
+    if (c.style.display === "none") closeOtherForms("washFormContainer");
     c.style.display = c.style.display === "none" ? "block" : "none";
     if (c.style.display === "block") {
       $("w_date").value = today(); $("w_date").max = today();
@@ -931,6 +940,7 @@
   let parkAll = false;
   function toggleParkForm() {
     const c = $("parkFormContainer");
+    if (c.style.display === "none") closeOtherForms("parkFormContainer");
     c.style.display = c.style.display === "none" ? "block" : "none";
     if (c.style.display === "block") {
       $("p_date").value = today(); $("p_date").max = today();
@@ -989,6 +999,7 @@
 
   function toggleFuelForm() {
     const c = $("fuelFormContainer");
+    if (c.style.display === "none") closeOtherForms("fuelFormContainer");
     c.style.display = c.style.display === "none" ? "block" : "none";
     if (c.style.display === "block") $("f_total").focus();
   }
