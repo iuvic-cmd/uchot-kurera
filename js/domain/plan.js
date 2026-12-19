@@ -65,7 +65,7 @@
     // ---- Итоги плана ----
     // Расходы — только задачи расходных блоков (в т.ч. из фондов). Доходы и фонды в расходы не входят.
     // «Мои»: полученные доходы − то, что я заплатил из кармана − то, что я внёс в фонды сам.
-    // balance (прогноз «останется»): доходы по плану − платежи из кармана по плану − мои взносы в фонды по плану.
+    // balance (прогноз «останется»): доходы по плану − платежи из кармана по плану − мои взносы в фонды по плану − то, что фонд не покрывает (добирается из кармана).
     // Платежи из фонда сюда не входят — их покрывают взносы в этот фонд (иначе одни и те же деньги считались бы дважды).
     function totals(P) {
         let plan = 0, fact = 0, left = 0, incPlan = 0, incFact = 0, hasInc = false, hasFund = false, saved = 0, pocketOut = 0, savedPlan = 0, pocketPlan = 0;
@@ -82,8 +82,64 @@
                 if (!pf) { pocketOut += f; pocketPlan += p; }
             });
         });
-        return { plan, fact, left, hasInc, hasFund, incPlan, incFact, balance: incPlan - pocketPlan - savedPlan,
+        return { plan, fact, left, hasInc, hasFund, incPlan, incFact, balance: incPlan - pocketPlan - savedPlan - fundShortfall(P).sum,
             mine: { in: incFact, out: pocketOut, saved }, funds: fundList(P) };
+    }
+
+    // Фонд, из которого платят больше, чем в него внесли (взносы своих и чужих), добирает недостающее из моего кармана.
+    // Пример: «Долги людям» — фонд без взносов, а платёж Сырбу 2 640 — значит 2 640 уходят из кармана.
+    function fundShortfall(P) {
+        let sum = 0;
+        const rows = [];
+        P.sections.filter(isFundSec).forEach(f => {
+            let inn = 0, outv = 0;
+            f.tasks.forEach(t => { const v = num(t.plan); if (taskKind(t) === "in") inn += v; else outv += v; });
+            P.sections.forEach(r => { if (secPayFrom(P, r) === f.key) r.tasks.forEach(t => { outv += num(t.plan); }); });
+            const sh = Math.max(0, outv - inn);
+            if (sh > 0) { sum += sh; rows.push({ key: f.key, title: f.title, short: sh }); }
+        });
+        return { sum, rows };
+    }
+
+    // ---- Бюджет из плана ----
+    // Блок «Траты на жизнь»: sec.living === true или в названии есть «жизн».
+    const isLivingSec = s => !!s && isExpSec(s) && (s.living === true || /жизн/i.test(String(s.title || "")));
+    const nk = x => String(x || "").toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
+    // spentByCat: { категория: потрачено за месяц } (без обязательных платежей). Каждая категория достаётся первой подходящей задаче.
+    function budgetView(P, spentByCat) {
+        const spent = Object.assign({}, spentByCat || {});
+        let incPlan = 0, incFact = 0, payPlan = 0, payFact = 0, savedPlan = 0, savedFact = 0;
+        const living = [];
+        P.sections.forEach(sec => {
+            const pf = secPayFrom(P, sec);
+            sec.tasks.forEach(t => {
+                const p = num(t.plan), f = isDone(t) ? p : 0;
+                if (isIncSec(sec)) { incPlan += p; incFact += f; return; }
+                if (isFundSec(sec)) { if (taskKind(t) === "in" && t.who !== "other") { savedPlan += p; savedFact += f; } return; }
+                if (pf) return;
+                if (isLivingSec(sec)) { living.push({ title: t.title, plan: p, done: isDone(t), src: String(t.src || "") }); return; }
+                payPlan += p; payFact += f;
+            });
+        });
+        const used = new Set();
+        living.forEach(t => {
+            const stem = nk(t.title).slice(0, 5), srcName = t.src.startsWith("cat:") ? nk(t.src.slice(4).split("|")[0]) : "";
+            let sp = 0;
+            Object.keys(spent).forEach(c => {
+                if (used.has(c)) return;
+                const k = nk(c);
+                if ((srcName && k.includes(srcName)) || (stem.length >= 4 && k.includes(stem))) { used.add(c); sp += spent[c]; }
+            });
+            t.spent = Math.round(sp * 100) / 100; t.left = t.plan - t.spent;
+        });
+        const other = Object.keys(spent).filter(c => !used.has(c)).map(c => ({ name: c, spent: spent[c] })).sort((a, b) => b.spent - a.spent);
+        const otherSum = other.reduce((a, x) => a + x.spent, 0);
+        const livingPlan = living.reduce((a, t) => a + t.plan, 0);
+        const livingSpent = living.reduce((a, t) => a + t.spent, 0) + otherSum;
+        const sf = fundShortfall(P);
+        const free = incPlan - payPlan - savedPlan - sf.sum - livingPlan;   // сколько остаётся после ВСЕГО по плану (в минусе — не хватает)
+        return { hasLiving: living.length > 0, incPlan, incFact, payPlan, payFact, savedPlan, savedFact, shortfall: sf, living, other, otherSum,
+            livingPlan, livingSpent, livingLeft: livingPlan - livingSpent, free };
     }
 
     // Кратко по плану (для списка месяцев): n задач, d сделано, p/f — расходы (план/оплачено)
@@ -126,5 +182,5 @@
     }
 
     global.Plan = { MONTHS, num, addMonth, monthLabel, blankPlan, isIncSec, isFundSec, isExpSec, isDone, taskKind, secPayFrom,
-        pctBase, applyPct, fundList, totals, stats, buildMonth };
+        pctBase, applyPct, fundList, fundShortfall, isLivingSec, budgetView, totals, stats, buildMonth };
 })(typeof window !== "undefined" ? window : globalThis);
