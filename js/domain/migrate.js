@@ -4,7 +4,7 @@
  * Перед каждой миграцией делается резервная копия затрагиваемых ключей.
  */
 (function (global) {
-    const VERSION = 6;
+    const VERSION = 7;
     const maxId = ops => Math.max(0, ...ops.map(o => +o.id || 0));
 
     const MIGRATIONS = {
@@ -137,6 +137,64 @@
             });
             if (ch) AppStorage.set("ops", ops);
         }
+    },
+
+    // v7: «План» переведён на простую модель: блок доходов / расходов / фонд (кошелёк), галочка = оплачено.
+    // Старый «общий котёл» (блоки pot, income+pot, mixed) становится фондом, расходные блоки котла — блоками «из фонда» (payFrom).
+    // Старые «оплачено» вручную (fact >= plan) превращаются в галочку. Резервная копия — backup_plans_pre_v7.
+    7() {
+        const cfg = AppStorage.get("plan_cfg", null);
+        if (cfg && typeof cfg === "object" && "potWallet" in cfg) { delete cfg.potWallet; AppStorage.set("plan_cfg", cfg); }
+        const P = AppStorage.get("plans", null);
+        if (!P || typeof P !== "object" || Array.isArray(P)) return;
+        const keys = Object.keys(P).filter(k => P[k] && typeof P[k] === "object" && P[k].v !== 2);
+        if (!keys.length) return;
+        if (AppStorage.get("backup_plans_pre_v7", null) == null) AppStorage.set("backup_plans_pre_v7", P);
+        const INC = /^[^A-Za-zА-Яа-яЁё0-9]*(доход|зарплат|поступлен|приход|общий\s+кот[её]л|взнос)/i;
+        const FILL = /^[^A-Za-zА-Яа-яЁё0-9]*(общий\s+кот[её]л|взнос)/i;
+        const pn = v => parseFloat(String(v || "").replace(/\s/g, "").replace(",", ".")) || 0;
+        keys.forEach(k => {
+            const p = P[k];
+            if (!Array.isArray(p.sections)) p.sections = [];
+            let fundKey = "", needFund = false;
+            p.sections.forEach((s, i) => {
+                if (!s || typeof s !== "object") return;
+                if (!Array.isArray(s.tasks)) s.tasks = [];
+                if (!s.key) s.key = "s_m" + i + "_" + k;
+                const title = String(s.title || ""), inc = s.income === true || (s.income === undefined && INC.test(title));
+                const pot = s.pot === true || (inc && FILL.test(title));
+                if (s.mixed || (inc && pot)) {
+                    s.fund = true; s.income = false;
+                    s.tasks.forEach(t => { t.kind = s.mixed ? (t.dir === "in" ? "in" : "out") : "in"; if (t.kind === "in") t.who = "other"; });
+                    if (!fundKey) fundKey = s.key;
+                } else {
+                    s.income = inc;
+                    if (pot && !inc) { needFund = true; s.potOut = true; }
+                }
+                delete s.mixed; delete s.pot;
+                s.tasks.forEach(t => {
+                    if (!t.id) t.id = "t_m" + Math.random().toString(36).slice(2, 8);
+                    delete t.dir;
+                    if (!t.done && pn(t.plan) > 0 && pn(t.fact) >= pn(t.plan)) t.done = true;
+                });
+            });
+            // задачи-доходы (источник «зарплата» / «доходы по категории») из расходных блоков — в блок доходов
+            const moved = [];
+            p.sections.forEach(s => { if (s && !s.fund && !s.income && Array.isArray(s.tasks)) s.tasks = s.tasks.filter(t => { const src = String(t.src || ""); if (src === "salary" || src.startsWith("inc:")) { moved.push(t); return false; } return true; }); });
+            if (moved.length) {
+                let ib = p.sections.find(s => s && s.income && !s.fund);
+                if (!ib) { ib = { key: "s_inc_" + k, title: "💵 Доходы", income: true, tasks: [] }; p.sections.push(ib); }
+                moved.forEach(t => ib.tasks.push(t));
+            }
+            if (needFund && !fundKey) {
+                fundKey = "s_fund_" + k;
+                p.sections.push({ key: fundKey, title: "💵 Общий котёл", income: false, fund: true, tasks: [] });
+            }
+            p.sections.forEach(s => { if (s && s.potOut) { s.payFrom = fundKey; delete s.potOut; } });
+            delete p.carry; delete p.recSynced;
+            p.v = 2;
+        });
+        AppStorage.set("plans", P);
     }
 };
 
