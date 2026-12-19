@@ -497,7 +497,7 @@ test("итоги: расходы без доходов и фондов, оста
     const { e } = planEnv();
     const T = e.run("Plan.totals(AppStorage.get('plans')['2026-12'])");
     near(T.plan, 2700); near(T.fact, 1400); near(T.left, 1300);          // галочка = оплачено на сумму плана
-    near(T.incPlan, 6000); near(T.incFact, 5000); near(T.balance, 6000 - 2700 - 500);   // минус мой внесённый в фонд взнос
+    near(T.incPlan, 6000); near(T.incFact, 5000); near(T.balance, 6000 - 1200 - 500);   // доходы − платежи из кармана − мой взнос в фонд (газ/свет из фонда не считаются)
     assert.strictEqual(T.funds.length, 1); near(T.funds[0].inn, 3500); near(T.funds[0].out, 200 + 1000); near(T.funds[0].bal, 2300);   // газ оплачен из фонда
     near(T.mine.in, 5000); near(T.mine.out, 400); near(T.mine.saved, 500);                                   // чужой взнос и газ из фонда карман не трогают
     assert.ok(T.hasInc && T.hasFund);
