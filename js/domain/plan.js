@@ -1,5 +1,5 @@
 /**
- * plan.js — логика страницы «План»: итоги месяца, фонды (кошельки), % от дохода, создание месяца, разбор чек-листа.
+ * plan.js — логика страницы «План»: итоги месяца, фонды (кошельки), % от дохода, создание месяца.
  * Чистые функции: данные передаются параметрами; DOM и хранилище не трогаются.
  *
  * Модель:
@@ -123,50 +123,6 @@
         return P0;
     }
 
-    // ---- «Добавить списком»: разбор текстового чек-листа ----
-    function parseLine(line) {
-        const s = line.trim();
-        if (!s) return null;
-        const m = s.match(/^(.*?)[\s\-–—:=~]*(\d[\d\s]*(?:[.,]\d+)?)\s*(?:лей|lei|mdl|l)?\s*$/i);
-        if (m && m[1].trim()) return { title: m[1].trim(), plan: Math.round(num(m[2])) };
-        return { title: s, plan: 0 };
-    }
-    // «Название — 1 080 (заметка)» -> {title, plan, note}; допускается «~» перед суммой
-    function parseTaskText(s) {
-        s = s.trim();
-        const m = s.match(/^(.*?)\s+[—–-]\s+~?\s*(\d[\d\s]*(?:[.,]\d+)?)\s*(?:лей|лея|lei|mdl|l)?\s*(.*)$/i);
-        if (m && m[1].trim()) {
-            const note = (m[3] || "").replace(/^[\s(]+|[\s).]+$/g, "").trim();
-            return { title: m[1].trim(), plan: Math.round(num(m[2])), note };
-        }
-        const p = parseLine(s);
-        return { title: p.title, plan: p.plan, note: "" };
-    }
-    const HEAD_RE = /^[^A-Za-zА-Яа-яЁё0-9]*(?:#+\s*)?(?:шаг|блок|этап)\s*\d+/i;
-    function parseChecklist(text) {
-        const sections = [], loose = [];
-        let cur = null;
-        text.split(/\r?\n/).forEach(raw => {
-            const line = raw.trim();
-            if (!line) return;
-            if (HEAD_RE.test(line)) {
-                cur = { title: line.replace(/^#+\s*/, "").replace(/[:：]\s*$/, "").trim(), tasks: [] };
-                sections.push(cur);
-                return;
-            }
-            const m = line.match(/^(?:\[\s*([xх✓✔]?)\s*\]|[-•*▪]|\d+[.)])\s*(.+)$/i);
-            if (m) {
-                const t = parseTaskText(m[2]); t.done = !!m[1];
-                (cur ? cur.tasks : loose).push(t);
-            } else if (!cur || /\s[—–-]\s+~?\d/.test(line)) {
-                // до первого блока каждая строка — задача; после него — только «Название — сумма»
-                const t = parseTaskText(line); t.done = false;
-                (cur ? cur.tasks : loose).push(t);
-            }
-        });
-        return { sections, loose };
-    }
-
     global.Plan = { MONTHS, num, addMonth, monthLabel, blankPlan, isIncSec, isFundSec, isExpSec, isDone, taskKind, secPayFrom,
-        pctBase, applyPct, fundList, totals, stats, buildMonth, parseLine, parseTaskText, parseChecklist };
+        pctBase, applyPct, fundList, totals, stats, buildMonth };
 })(typeof window !== "undefined" ? window : globalThis);

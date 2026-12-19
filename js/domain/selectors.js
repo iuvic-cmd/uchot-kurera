@@ -377,19 +377,17 @@
         return isIncomeSection(sec) || src === "salary" || src.startsWith("inc:");
     }
 
+    // Расходы плана — задачи расходных блоков (в т.ч. «из фонда»); доходы и фонды не входят. Галочка = оплачено на сумму плана.
+    const isExpenseSection = sec => !!sec && !sec.fund && !sec.mixed && !isIncomeSection(sec);
     function planSummary(ym) {
         const pl = (AppStorage.get("plans", {}) || {})[ym];
         if (!pl) return null;
-        const OPS = planOps();
         let plan = 0, fact = 0, covered = 0, count = 0;
         const open = [];
-        // Блоки доходов (income:true) в расходы плана не входят — так же считает страница «План»
-        pl.sections.forEach(sec => sec.tasks.filter(t => !isIncomeTask(t, sec)).forEach(t => {
-            const linked = OPS.some(o => o.pt === ym + "|" + t.id), auto = isAuto(t) || linked, p = pnum(t.plan), f = auto ? Math.round(autoFact(t.src, ym, OPS, t.id)) : pnum(t.fact);
-            const done = !!(t.done || (auto && p > 0 && f >= p));
-            plan += p; fact += done && !f ? p : f; count++;   // закрытая задача = оплачена минимум на сумму плана (как в итогах страницы «План»)
-            covered += done ? p : Math.min(f, p);
-            if (!done) open.push({ id: t.id, title: t.title, sec: sec.title || "", src: t.src || "", fin: !!t.fin, sc: !!t.sc, bud: t.bud === "on" || t.bud === "off" ? t.bud : "", bm: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(t.bm || "")) ? t.bm : "", plan: p, fact: f, left: Math.max(0, p - f) });
+        (pl.sections || []).filter(isExpenseSection).forEach(sec => (sec.tasks || []).forEach(t => {
+            const p = pnum(t.plan), done = !!t.done, f = done ? p : 0;
+            plan += p; fact += f; covered += f; count++;
+            if (!done) open.push({ id: t.id, title: t.title, sec: sec.title || "", src: t.src || "", fin: !!t.fin, sc: !!t.sc, bud: t.bud === "on" || t.bud === "off" ? t.bud : "", bm: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(t.bm || "")) ? t.bm : "", plan: p, fact: 0, left: p });
         }));
         return { plan, fact, count, covered, diff: fact - plan, left: open.reduce((a, t) => a + t.left, 0), open };
     }
@@ -590,7 +588,7 @@
     // Часть регулярного платежа, которую платит общий котёл: расходная задача котла в Плане этого месяца с тем же названием
     // (первое слово названия платежа ≥4 букв). В бюджет идёт только ваша доля: платёж 580 − «Интернет» из котла 220 = 360.
     const potTasks = [];
-    { const pl = (AppStorage.get("plans", {}) || {})[m]; ((pl && pl.sections) || []).forEach(sec => { if (isPotSection(sec) && !isIncomeSection(sec)) (sec.tasks || []).forEach(t => { if (t && !t.offPot && !isIncomeTask(t, sec)) potTasks.push(t); }); }); }
+    { const pl = (AppStorage.get("plans", {}) || {})[m]; ((pl && pl.sections) || []).forEach(sec => { if ((sec.payFrom && !sec.fund && !isIncomeSection(sec)) || (isPotSection(sec) && !isIncomeSection(sec) && !sec.fund)) (sec.tasks || []).forEach(t => { if (t && !t.offPot && !isIncomeTask(t, sec)) potTasks.push(t); }); }); }
     const nrm = x => String(x || "").toLowerCase().replace(/[^a-zа-яё0-9]+/g, "");
     const potShare = r => {
       const w = nrm(String(r.nazvanie).trim().split(/\s+/)[0]);
