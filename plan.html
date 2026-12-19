@@ -69,6 +69,7 @@
     .srow { display: flex; gap: 8px; }
     .srow .addhere { flex: 1; }
     .srow .addhere.sed { flex: 0 0 auto; width: auto; padding: 9px 16px; color: var(--text-dim); }
+    .section h2 .tg { white-space: nowrap; display: inline-block; }
     .section h2 .tg { font-size: 11px; font-weight: 600; color: var(--text-dim); border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
 
     .task { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
@@ -360,7 +361,7 @@
     const closedN = P.sections.reduce((a, s) => a + s.tasks.filter(isDone).length, 0);
     $("closedBtn").style.display = closedN ? "" : "none";
     $("closedBtn").textContent = showClosed ? "Скрыть закрытые" : `Показать закрытые (${closedN})`;
-    $("sections").innerHTML = P.sections.map(sectionHtml).join("") +
+    $("sections").innerHTML = P.sections.filter(isFundSec).concat(P.sections.filter(x => !isFundSec(x))).map(sectionHtml).join("")   // кошельки (фонды) всегда сверху +
       (P.sections.length ? "" : `<div class="empty" style="text-align:center;padding:24px 0">Блоков нет. Нажмите «📂 Добавить блок».</div>`);
     updateTotals();
     fixBar();
